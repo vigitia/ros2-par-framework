@@ -381,6 +381,17 @@ class _OfferCatalogViewState extends State<OfferCatalogView> {
     return _buildOfferList(nodeCatalog);
   }
 
+  /// Names what this view lists, although a refresh looks at the repositories of every kind.
+  String _getCatalogRefreshingText() {
+    if (widget.offerKind == offerKindApp) {
+      return WizardStrings.catalogRefreshingAppsText;
+    }
+    if (widget.offerKind == offerKindCamera) {
+      return WizardStrings.catalogRefreshingCamerasText;
+    }
+    return WizardStrings.catalogRefreshingSensorNodesText;
+  }
+
   Widget _buildOfferList(NodeCatalog nodeCatalog) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final List<Widget> children = [
@@ -401,7 +412,7 @@ class _OfferCatalogViewState extends State<OfferCatalogView> {
           ),
           if (_isCatalogRefreshing) ...[
             const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-            const Text(WizardStrings.catalogRefreshingText),
+            Text(_getCatalogRefreshingText()),
           ],
         ],
       ),

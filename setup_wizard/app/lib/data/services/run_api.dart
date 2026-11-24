@@ -25,9 +25,19 @@ class RunState {
   bool get hasEndedOnItsOwn => phase == 'ended';
 }
 
+/// The backend answers a start or stop only after processes have ended: stopping a run sends up to three signals with
+/// 15 s each (SIGINT, SIGTERM, SIGKILL; RUN_PROCESS_STOP_TIMEOUT_S in run_api.py), and starting one first stops a
+/// camera preview that still runs (up to 3 x 10 s). Waiting less reports a failure for a start or stop that succeeds.
+const Duration profileRunStartStopTimeout = Duration(seconds: 50);
+
 extension RunApi on SetupWizardBackendClient {
   Future<RunState> startRun(String profileName) async {
-    final dynamic runStateJson = await sendJson('POST', '/api/run/start', {'profile_name': profileName});
+    final dynamic runStateJson = await sendJson(
+      'POST',
+      '/api/run/start',
+      {'profile_name': profileName},
+      requestTimeout: profileRunStartStopTimeout,
+    );
     return RunState.fromJson(runStateJson as Map<String, dynamic>);
   }
 
@@ -37,7 +47,12 @@ extension RunApi on SetupWizardBackendClient {
   }
 
   Future<RunState> stopRun() async {
-    final dynamic runStateJson = await sendJson('POST', '/api/run/stop', null);
+    final dynamic runStateJson = await sendJson(
+      'POST',
+      '/api/run/stop',
+      null,
+      requestTimeout: profileRunStartStopTimeout,
+    );
     return RunState.fromJson(runStateJson as Map<String, dynamic>);
   }
 }

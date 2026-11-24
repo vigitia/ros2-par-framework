@@ -159,7 +159,7 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
       );
     } catch (error) {
       _showMessage(
-        WizardStrings.getCreateProfileErrorText(createProfileErrorText: describeBackendErrorForUser(error)),
+        WizardStrings.getCreateProfileErrorText(backendErrorText: describeBackendErrorForUser(error)),
       );
       return;
     }

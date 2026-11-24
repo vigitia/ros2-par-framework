@@ -45,8 +45,9 @@ class ProfileRunView extends StatefulWidget {
   /// Called after the menu stored another app as the profile's app, so views showing the choice read it again.
   final VoidCallback? onProjectorAppStored;
 
-  /// Set: the button runs this app on the projector without the menu, e.g. the app of the Apps area's shown tab. Only
-  /// for an app that uses the projector and can be started; null opens the menu.
+  /// Set: the button runs this app without the menu, e.g. the app of the Apps area's shown tab. An app on the
+  /// projector becomes the profile's projector app; one that does not use the projector (RViz) starts with every run,
+  /// so the profile runs without a projector app. Only for an app that can be started; null opens the menu.
   final InstalledApp? appToRunDirectly;
 
   @override
@@ -191,7 +192,7 @@ class _ProfileRunViewState extends State<ProfileRunView> {
         _isLoadingAppMenu = false;
       });
       _showMessage(
-        WizardStrings.getAppListForRunErrorText(backendErrorText: describeBackendErrorForUser(error)),
+        WizardStrings.getAppListErrorText(appListErrorText: describeBackendErrorForUser(error)),
         isError: true,
       );
     }
@@ -206,7 +207,7 @@ class _ProfileRunViewState extends State<ProfileRunView> {
         widget.onProjectorAppStored?.call();
       }
       return widget.backendClient.startRun(widget.profileName);
-    }, WizardStrings.startProfileErrorText);
+    }, WizardStrings.getStartProfileErrorText);
   }
 
   /// One entry per app of the profile, the projector app checked.
@@ -240,10 +241,13 @@ class _ProfileRunViewState extends State<ProfileRunView> {
   }
 
   Future<void> _stopRun() async {
-    await _changeRun(() => widget.backendClient.stopRun(), WizardStrings.stopProfileErrorText);
+    await _changeRun(() => widget.backendClient.stopRun(), WizardStrings.getStopProfileErrorText);
   }
 
-  Future<void> _changeRun(Future<RunState> Function() changeRun, String failureText) async {
+  Future<void> _changeRun(
+    Future<RunState> Function() changeRun,
+    String Function({required String backendErrorText}) getFailureText,
+  ) async {
     setState(() {
       _isChangingRun = true;
     });
@@ -252,7 +256,7 @@ class _ProfileRunViewState extends State<ProfileRunView> {
     try {
       runState = await changeRun();
     } catch (error) {
-      errorText = '$failureText ${describeBackendErrorForUser(error)}';
+      errorText = getFailureText(backendErrorText: describeBackendErrorForUser(error));
     }
     if (!mounted) {
       return;
@@ -284,8 +288,13 @@ class _ProfileRunViewState extends State<ProfileRunView> {
     final InstalledApp? appToRunDirectly = widget.appToRunDirectly;
     if (appToRunDirectly != null) {
       labelText = WizardStrings.getRunAppButtonLabel(appDisplayName: appToRunDirectly.displayName);
+      String projectorAppName = appToRunDirectly.appName;
       tooltipText = WizardStrings.runAppButtonTooltip;
-      onPressed = () => _runWithApp(appToRunDirectly.appName);
+      if (!appToRunDirectly.usesProjector) {
+        projectorAppName = projectorAppNone;
+        tooltipText = WizardStrings.runAppWithoutProjectorAppTooltip;
+      }
+      onPressed = () => _runWithApp(projectorAppName);
     }
     if (isOtherProfileRunning) {
       // Only one profile runs at a time, so the button stops the other one first

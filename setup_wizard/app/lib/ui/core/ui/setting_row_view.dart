@@ -225,7 +225,7 @@ class _SettingRowViewState extends State<SettingRowView> {
     if (nodeSetting.additionalConstraints.isNotEmpty && !isMenuInDropdown) {
       explanationLines.add(
         Text(
-          WizardStrings.getSettingAllowedValuesText(additionalConstraints: nodeSetting.additionalConstraints),
+          WizardStrings.getSettingAllowedValuesText(allowedValuesText: nodeSetting.additionalConstraints),
           style: mutedSmallTextStyle,
         ),
       );

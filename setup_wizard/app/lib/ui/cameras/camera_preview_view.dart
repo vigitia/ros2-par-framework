@@ -172,7 +172,7 @@ class _CameraPreviewViewState extends State<CameraPreviewView> {
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: _startPreview, child: const Text(WizardStrings.retryButtonLabel)),
+          OutlinedButton(onPressed: _startPreview, child: const Text(WizardStrings.tryAgainButtonLabel)),
         ],
       );
     }

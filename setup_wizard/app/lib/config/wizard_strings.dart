@@ -11,7 +11,6 @@ abstract final class WizardStrings {
   // Buttons and texts shared by several screens
   static const String cancelButtonLabel = 'Cancel';
   static const String tryAgainButtonLabel = 'Try again';
-  static const String retryButtonLabel = 'Retry';
   static const String backButtonLabel = 'Back';
   static const String nextButtonLabel = 'Next';
   static const String addButtonLabel = 'Add';
@@ -26,6 +25,26 @@ abstract final class WizardStrings {
   static const String measuringText = 'Measuring …';
   static const String waitingForFirstFrameText = 'Waiting for the first frame …';
   static const String warningIconSemanticLabel = 'Warning';
+  static const String optionalMarkerText = '(optional)';
+
+  /// Every failed action reads the same way. The colon fits both a full sentence from the backend and a bare
+  /// exception text after it.
+  static String _getActionFailedText({required String failedActionText, required String errorText}) {
+    return 'Could not $failedActionText: $errorText';
+  }
+
+  /// Names inside a sentence: "a", "a and b", "a, b and c".
+  static String _joinNamesInSentence(List<String> names) {
+    if (names.length <= 1) {
+      return names.join();
+    }
+    final String leadingNamesText = names.sublist(0, names.length - 1).join(', ');
+    return '$leadingNamesText and ${names.last}';
+  }
+
+  static String getSizePxText({required int widthPx, required int heightPx}) {
+    return '$widthPx × $heightPx px';
+  }
 
   // Backend errors
   static const String backendNotAnsweringErrorText =
@@ -43,7 +62,10 @@ abstract final class WizardStrings {
 
   // Profiles: hub, selector and overview
   static String getStoreProfileSelectionErrorText({required String backendErrorText}) {
-    return 'Could not remember the selection for the next start. $backendErrorText';
+    return _getActionFailedText(
+      failedActionText: 'remember the selection for the next start',
+      errorText: backendErrorText,
+    );
   }
 
   static String getProfileCreatedText({required String createdProfileName}) {
@@ -62,7 +84,7 @@ abstract final class WizardStrings {
   }
 
   static String getDeleteProfileErrorText({required String profileName, required String backendErrorText}) {
-    return 'Could not delete $profileName. $backendErrorText';
+    return _getActionFailedText(failedActionText: 'delete $profileName', errorText: backendErrorText);
   }
 
   static String getCopyProfileDialogTitle({required String sourceProfileName}) {
@@ -86,12 +108,12 @@ abstract final class WizardStrings {
   }
 
   static String getCopyProfileErrorText({required String sourceProfileName, required String backendErrorText}) {
-    return 'Could not copy $sourceProfileName. $backendErrorText';
+    return _getActionFailedText(failedActionText: 'copy $sourceProfileName', errorText: backendErrorText);
   }
 
   static const String noProfileYetText =
       'There is no profile yet. Install the cameras, sensor nodes and apps you need in their areas, then create a '
-      'profile with New profile in the menu at the top right.';
+      'profile with "$newProfileMenuLabel" in the menu at the top right.';
   static const String overviewNavigationLabel = 'Overview';
   static const String projectorsNavigationLabel = 'Projectors';
   static const String camerasNavigationLabel = 'Cameras';
@@ -158,17 +180,18 @@ abstract final class WizardStrings {
       'depth camera: open one under Cameras, then measure it in its Projector section. Only the projection '
       'mask uses it.';
   static String getOptionalCalibrationTitle({required String titleText}) {
-    return '$titleText (optional)';
+    return '$titleText $optionalMarkerText';
   }
 
   static String getSetupGeometryErrorText({required String setupGeometryErrorText}) {
-    return 'Cannot read the setup\'s calibration: $setupGeometryErrorText';
+    return _getActionFailedText(failedActionText: 'read the setup\'s calibration', errorText: setupGeometryErrorText);
   }
 
-  static const String toDoHeading = 'To do';
-  static const String everythingSetUpText = 'Everything is set up.';
-  static String getGeometryErrorText({required String geometryErrorText}) {
-    return 'Cannot read $geometryErrorText';
+  static const String toDoHeading = 'Open Tasks:';
+  static const String everythingSetUpText = 'Everything is set up';
+  /// One calibration the drawing had to leave out; the backend's text starts with what it is, e.g. a camera name.
+  static String getCalibrationReadErrorText({required String calibrationErrorText}) {
+    return _getActionFailedText(failedActionText: 'read', errorText: calibrationErrorText);
   }
 
   static const String leftSideViewLabel = 'Left';
@@ -189,19 +212,21 @@ abstract final class WizardStrings {
 
   // Running a profile
   static String getRunStateReadErrorText({required String pollErrorText}) {
-    return 'Cannot read whether the profile runs: $pollErrorText';
+    return _getActionFailedText(failedActionText: 'read whether the profile runs', errorText: pollErrorText);
   }
 
   static const String profileStoppedByItselfText =
       'The profile stopped by itself. Check that the profile\'s camera is connected, then run it again.';
-  static String getAppListForRunErrorText({required String backendErrorText}) {
-    return 'Cannot list the apps. $backendErrorText';
+  static String getStartProfileErrorText({required String backendErrorText}) {
+    return _getActionFailedText(failedActionText: 'start the profile', errorText: backendErrorText);
   }
 
-  static const String startProfileErrorText = 'Could not start the profile.';
   static const String runWithoutAppMenuLabel = 'No app (camera and sensor nodes only)';
   static const String addAppsUnderAppsMenuLabel = 'Add apps to this profile under Apps';
-  static const String stopProfileErrorText = 'Could not stop the profile.';
+  static String getStopProfileErrorText({required String backendErrorText}) {
+    return _getActionFailedText(failedActionText: 'stop the profile', errorText: backendErrorText);
+  }
+
   static const String runButtonLabel = 'Run';
   static const String runButtonTooltip = 'Choose the app on the projector and start this profile.';
   static String getRunAppButtonLabel({required String appDisplayName}) {
@@ -209,6 +234,8 @@ abstract final class WizardStrings {
   }
 
   static const String runAppButtonTooltip = 'Start this profile with this app on the projector.';
+  static const String runAppWithoutProjectorAppTooltip =
+      'Start this profile with this app and no app on the projector.';
   static const String runNeedsCameraTooltip = 'Add a camera first: the profile has none to start.';
   static String getStopOtherProfileButtonLabel({required String? profileName}) {
     return 'Stop $profileName';
@@ -221,8 +248,8 @@ abstract final class WizardStrings {
   static const String stopThisProfileTooltip = 'This profile is running. Stop it.';
 
   // New profile and copy: the name dialog
-  static String getCreateProfileErrorText({required String? createProfileErrorText}) {
-    return 'Could not create the profile: $createProfileErrorText';
+  static String getCreateProfileErrorText({required String backendErrorText}) {
+    return _getActionFailedText(failedActionText: 'create the profile', errorText: backendErrorText);
   }
 
   static const String profileNameMissingText = 'Enter a profile name.';
@@ -231,7 +258,7 @@ abstract final class WizardStrings {
 
   // Cameras
   static String getAddCameraErrorText({required String backendErrorText}) {
-    return 'Could not add the camera. $backendErrorText';
+    return _getActionFailedText(failedActionText: 'add the camera', errorText: backendErrorText);
   }
 
   static String getRemoveCameraDialogTitle({required String cameraName}) {
@@ -242,13 +269,13 @@ abstract final class WizardStrings {
       'The camera leaves this profile together with its lens calibration, camera pose and projector calibration. '
       'The files are moved to config/profiles/.deleted/ and can be restored by hand from there.';
   static String getRemoveCameraErrorText({required String backendErrorText}) {
-    return 'Could not remove the camera. $backendErrorText';
+    return _getActionFailedText(failedActionText: 'remove the camera', errorText: backendErrorText);
   }
 
   static const String addCameraButtonLabel = 'Add camera';
   static const String noCameraInProfileText =
-      'The profile has no camera yet. Add one with "Add camera": choose its type (installed first if needed), '
-      'then give it a name.';
+      'The profile has no camera yet. Add one with "$addCameraButtonLabel": choose its type (installed first if '
+      'needed), then give it a name.';
   static String getCameraUnitSerialText({required String unitText, required String serial}) {
     return '$unitText, serial $serial';
   }
@@ -269,7 +296,7 @@ abstract final class WizardStrings {
   static const String allCamerasInProfileText = 'Every camera whose driver is installed is in this profile already.';
   static const String addCameraDialogTitle = 'Add camera';
   static String getCameraUnitsListErrorText({required String cameraType, required String loadErrorText}) {
-    return 'Could not list the connected $cameraType cameras. $loadErrorText';
+    return _getActionFailedText(failedActionText: 'list the connected $cameraType cameras', errorText: loadErrorText);
   }
 
   static String getAddCameraOfTypeDialogTitle({required String cameraType}) {
@@ -321,8 +348,6 @@ abstract final class WizardStrings {
     return 'Starting $cameraName …';
   }
 
-  static const String lensCalibrationNotNeededText =
-      'Nothing to do for this camera: it brings its own lens calibration (e.g. from the factory).';
   static String getCameraSettingsSavedText({
     required String profileName,
     required Iterable<String> writtenSettingNames,
@@ -344,7 +369,7 @@ abstract final class WizardStrings {
   }
 
   static String getCameraSettingsSaveErrorText({required String profileName, required String saveErrorText}) {
-    return 'Could not save in $profileName: $saveErrorText';
+    return _getActionFailedText(failedActionText: 'save in $profileName', errorText: saveErrorText);
   }
 
   static String getCameraSettingsNotSavedText({required String profileName, required String unsavedSettingNamesText}) {
@@ -410,10 +435,8 @@ abstract final class WizardStrings {
   }
 
   static const String lensCalibrationFromCameraText =
-      'Uses the calibration the camera reports itself (e.g. from the factory).';
-  static const String lensCalibrationProtectedText =
-      'This camera brings its own lens calibration (e.g. from the factory). It is protected: the app does not '
-      'offer to replace it.';
+      'Nothing to do for this camera: it brings its own lens calibration (e.g. from the factory).';
+  static const String lensCalibrationProtectedText = 'It is protected: the app does not offer to replace it.';
   static const String lensCalibrationNotStorableText =
       'This camera\'s driver cannot store a calibration (it offers no set_camera_info service), so it cannot be '
       'calibrated from here.';
@@ -476,7 +499,7 @@ abstract final class WizardStrings {
   }
 
   static String getProjectorResolutionText({required int projectorWidthPx, required int projectorHeightPx}) {
-    return 'Projector $projectorWidthPx × $projectorHeightPx px';
+    return 'Projector ${getSizePxText(widthPx: projectorWidthPx, heightPx: projectorHeightPx)}';
   }
 
   static const String projectorCenterFoundText = 'Projector centre found';
@@ -502,7 +525,7 @@ abstract final class WizardStrings {
       'Clear the projection surface. The projector shows a grid of markers on the profile\'s projector display; keep out '
       'of the light until it ends. Uses the camera pose, so measure that first.';
   static const String calibrateProjectorButtonLabel = 'Calibrate projector';
-  static const String projectorCenterHeading = 'Projector centre (optional)';
+  static const String projectorCenterHeading = 'Projector centre $optionalMarkerText';
   static const String projectorCenterText =
       'Hold a flat board above the projection surface and move it slowly through the projected markers, at different '
       'heights. Needed by the projection mask; calibrating the projector again clears it.';
@@ -514,15 +537,15 @@ abstract final class WizardStrings {
       'The projector shows the markers. Keep the projection surface clear and out of the light.';
   static const String findingProjectorCenterText =
       'Move the board slowly through the projected markers, at different heights.';
-  static const String calibrationStoredText = 'Stored in the profile.';
-  static const String calibrationStoppedText = 'Stopped; nothing was stored.';
-  static const String calibrationNothingStoredText = 'Nothing was stored. The calibration said:';
+  static const String calibrationSavedText = 'Saved in the profile.';
+  static const String calibrationStoppedText = 'Stopped; nothing was saved.';
+  static const String calibrationNothingSavedText = 'Nothing was saved. The calibration said:';
   static String getProjectorBlackoutStartingText({required int projectorDisplayId}) {
     return 'Switching the projector (display $projectorDisplayId) to black …';
   }
 
   static String getProjectorBlackoutErrorText({required String blackoutErrorText}) {
-    return 'Could not switch the projector to black: $blackoutErrorText';
+    return _getActionFailedText(failedActionText: 'switch the projector to black', errorText: blackoutErrorText);
   }
 
   static String getProjectorBlackoutShownText({required int projectorDisplayId}) {
@@ -537,8 +560,8 @@ abstract final class WizardStrings {
   // Projectors
   /// Shown for a detail the display does not report, so every card keeps all rows.
   static const String unknownDisplayDetailText = '–';
-  static String getDisplayListErrorText({required String? displaysErrorText}) {
-    return 'Could not list the displays: $displaysErrorText';
+  static String getDisplayListErrorText({required String displaysErrorText}) {
+    return _getActionFailedText(failedActionText: 'list the displays', errorText: displaysErrorText);
   }
 
   static const String noDisplayFoundText = 'No display found. Is the projector connected and switched on?';
@@ -548,10 +571,6 @@ abstract final class WizardStrings {
 
   static const String displayIdLabel = 'Display id';
   static const String resolutionLabel = 'Resolution';
-  static String getDisplayResolutionText({required int widthPx, required int heightPx}) {
-    return '$widthPx × $heightPx px';
-  }
-
   static const String refreshRateLabel = 'Refresh rate';
   static const String positionLabel = 'Position';
   static String getDisplayPositionText({required int positionXPx, required int positionYPx}) {
@@ -564,7 +583,7 @@ abstract final class WizardStrings {
   static const String desktopScaleLabel = 'Desktop scale';
   static const String noDesktopScaleText = 'None';
   static String getAppsDrawSizeText({required int sdlWidthPx, required int sdlHeightPx}) {
-    return 'Apps draw $sdlWidthPx × $sdlHeightPx px';
+    return 'Apps draw ${getSizePxText(widthPx: sdlWidthPx, heightPx: sdlHeightPx)}';
   }
 
   static String getDesktopScaleWarningText({
@@ -574,18 +593,19 @@ abstract final class WizardStrings {
     required int widthPx,
     required int heightPx,
   }) {
-    return '$displayTitleText: the desktop scales this display, so apps draw at '
-        '$sdlWidthPx × $sdlHeightPx px and the image is resampled to its real '
-        '$widthPx × $heightPx px. A projector should show every pixel as drawn, '
+    final String drawnSizeText = getSizePxText(widthPx: sdlWidthPx, heightPx: sdlHeightPx);
+    final String realSizeText = getSizePxText(widthPx: widthPx, heightPx: heightPx);
+    return '$displayTitleText: the desktop scales this display, so apps draw at $drawnSizeText and the image is '
+        'resampled to its real $realSizeText. A projector should show every pixel as drawn, '
         'or projected markers and fine content get blurred. Set this display\'s scale to 100 % in the desktop\'s '
-        'display settings, then press Refresh. If the warning stays, the desktop scales all displays alike (e.g. GNOME '
-        'for older X11 apps): set the other displays to 100 % too.';
+        'display settings, then press "$refreshButtonLabel". If the warning stays, the desktop scales all displays '
+        'alike (e.g. GNOME for older X11 apps): set the other displays to 100 % too.';
   }
 
   static const String projectorInSentenceText = 'the projector';
   static const String projectorAtSentenceStartText = 'The projector';
   static String getNothingOnStoredDisplayText({required int? storedDisplayId}) {
-    return 'Nothing is connected as display $storedDisplayId now.';
+    return 'Nothing is connected as display ID $storedDisplayId now.';
   }
 
   static String getStoredDisplayNowText({required int? storedDisplayId, required String storedDisplayTitleText}) {
@@ -607,8 +627,7 @@ abstract final class WizardStrings {
     required String projectorNameAtSentenceStart,
     required String storedDisplayText,
   }) {
-    return '$projectorNameAtSentenceStart is not connected. $storedDisplayText Starting the profile with '
-        'an app on the projector fails until the projector is connected or another display is chosen.';
+    return 'Projector "$projectorNameAtSentenceStart" is not connected. Please reconnect it to start an app.';
   }
 
   static String getProjectorAmbiguousText({required String projectorNameInSentence}) {
@@ -618,7 +637,7 @@ abstract final class WizardStrings {
 
   static String getProjectorNotIdentifiedText({required int? storedDisplayId, required String storedDisplayText}) {
     return 'The profile saves only the display number ($storedDisplayId), not which projector it is, so '
-        'a changed number would go unnoticed. $storedDisplayText Choose the projector once below to store it.';
+        'a changed number would go unnoticed. $storedDisplayText Choose the projector once below to save it.';
   }
 
   static String getDisplaysUnreadableText({required int? storedDisplayId}) {
@@ -642,17 +661,18 @@ abstract final class WizardStrings {
   }
 
   static String getSaveProjectorErrorText({required String saveErrorText}) {
-    return 'Could not save the projector: $saveErrorText';
+    return _getActionFailedText(failedActionText: 'save the projector', errorText: saveErrorText);
   }
 
   // Sensor nodes and node settings
   static String getSensorNodeListErrorText({required String listErrorText}) {
-    return 'Cannot list the sensor nodes: $listErrorText';
+    return _getActionFailedText(failedActionText: 'list the sensor nodes', errorText: listErrorText);
   }
 
-  static const String noSensorNodeInProfileText = 'The profile starts no sensor node. Add one with "Add sensor node".';
+  static const String noSensorNodeInProfileText =
+      'The profile starts no sensor node. Add one with "$addSensorNodeButtonLabel".';
   static const String noSensorNodeInstalledText =
-      'No sensor processing node is installed. Add sensor node lists the available ones.';
+      'No sensor processing node is installed. "$addSensorNodeButtonLabel" lists the available ones.';
   static const String addSensorNodeButtonLabel = 'Add sensor node';
   static const String stopDebuggingTooltip = 'Stop the camera and the nodes of this debug run.';
   static const String stopDebuggingButtonLabel = 'Stop debugging';
@@ -661,17 +681,26 @@ abstract final class WizardStrings {
       '(it opens its preview window on the PAR machine), and show what it publishes. Ends another debug run.';
   static const String debugNodeButtonLabel = 'Debug node';
   static String getRequiredSensorNodesText({required Iterable<String> requiredSensorNodes}) {
-    return 'Needs ${requiredSensorNodes.join(', ')}, which starts along with it on the '
-        'same camera.';
+    final List<String> requiredNodeNames = requiredSensorNodes.toList();
+    String startVerbText = 'starts';
+    if (requiredNodeNames.length > 1) {
+      startVerbText = 'start';
+    }
+    return 'Needs ${_joinNamesInSentence(requiredNodeNames)}, which $startVerbText along with it on the same camera.';
   }
 
   static const String disableSensorNodeTooltip = 'The profile no longer starts this node, on any camera.';
-  static String getAppSensorNodesErrorText({required String errorText}) {
-    return 'The sensor nodes of an app cannot be shown: $errorText';
+  static String getAppSensorNodesErrorText({required String sensorNodesErrorText}) {
+    return _getActionFailedText(failedActionText: 'show the sensor nodes of an app', errorText: sensorNodesErrorText);
   }
 
   static String getSensorNodeNeededByText({required Iterable<String> needingNodeNames}) {
-    return 'Needed by ${needingNodeNames.join(', ')}: disable that first.';
+    final List<String> needingNodeNameList = needingNodeNames.toList();
+    String needingNodesPronounText = 'it';
+    if (needingNodeNameList.length > 1) {
+      needingNodesPronounText = 'them';
+    }
+    return 'Needed by ${_joinNamesInSentence(needingNodeNameList)}: disable $needingNodesPronounText first.';
   }
 
   static const String settingsAndDebugViewHeading = 'Settings and debug view for';
@@ -683,12 +712,18 @@ abstract final class WizardStrings {
     required Iterable<String> needingNodeNames,
     required String cameraName,
   }) {
-    return 'Needed by ${needingNodeNames.join(', ')} on $cameraName: remove that first.';
+    final List<String> needingNodeNameList = needingNodeNames.toList();
+    String needingNodesPronounText = 'it';
+    if (needingNodeNameList.length > 1) {
+      needingNodesPronounText = 'them';
+    }
+    return 'Needed by ${_joinNamesInSentence(needingNodeNameList)} on $cameraName: '
+        'remove $needingNodesPronounText first.';
   }
 
   static const String runsOnLabel = 'Runs on';
   static String getDebugStartErrorText({required String runErrorText}) {
-    return 'Could not start debugging: $runErrorText';
+    return _getActionFailedText(failedActionText: 'start debugging', errorText: runErrorText);
   }
 
   static String getDebuggingOnCameraText({required String cameraName}) {
@@ -697,7 +732,7 @@ abstract final class WizardStrings {
 
   static const String startingAgainText = 'Starting again …';
   static String getSensorNodeRunStateErrorText({required String runStateErrorText}) {
-    return 'Cannot read the state of the nodes: $runStateErrorText';
+    return _getActionFailedText(failedActionText: 'read the state of the nodes', errorText: runStateErrorText);
   }
 
   static const String startingNodesText = 'Starting the nodes …';
@@ -726,8 +761,8 @@ abstract final class WizardStrings {
     return 'Enter $expectedInputText.';
   }
 
-  static String getSettingAllowedValuesText({required String additionalConstraints}) {
-    return 'Allowed: $additionalConstraints';
+  static String getSettingAllowedValuesText({required String allowedValuesText}) {
+    return 'Allowed: $allowedValuesText';
   }
 
   static String getResetSettingTooltip({required String defaultValueText}) {
@@ -755,13 +790,12 @@ abstract final class WizardStrings {
 
   // Apps
   static String getAppListErrorText({required String appListErrorText}) {
-    return 'Cannot list the apps: $appListErrorText';
+    return _getActionFailedText(failedActionText: 'list the apps', errorText: appListErrorText);
   }
 
   static const String noAppInProfileText =
-      'The profile offers no app. Add one with "Add app"; the Run menu then offers it.';
-  static const String noAppInstalledText =
-      'No app is installed. Add app lists the available ones.';
+      'The profile offers no app. Add one with "$addAppButtonLabel"; the Run menu then offers it.';
+  static const String noAppInstalledText = 'No app is installed. "$addAppButtonLabel" lists the available ones.';
   static const String addAppButtonLabel = 'Add app';
   static const String appNotInstalledText = 'Not installed (any more): disable it, or install it again.';
   static const String disableAppOfferTooltip = 'The profile no longer offers this app in the Run menu.';
@@ -771,8 +805,14 @@ abstract final class WizardStrings {
   }
 
   static String getAppRequiredSensorNodesText({required Iterable<String> requiredSensorNodeNames}) {
-    return 'It needs ${requiredSensorNodeNames.join(' and ')} on the camera it reads; they start with it, and '
-        'their settings are under Sensor nodes.';
+    final List<String> requiredNodeNames = requiredSensorNodeNames.toList();
+    final String requiredNodesText = _joinNamesInSentence(requiredNodeNames);
+    if (requiredNodeNames.length == 1) {
+      return 'It needs $requiredNodesText on the camera it reads; it starts with the app, and its settings are under '
+          'Sensor nodes.';
+    }
+    return 'It needs $requiredNodesText on the camera it reads; they start with the app, and their settings are '
+        'under Sensor nodes.';
   }
 
   static const String appWithoutSettingsText = 'This app declares no settings (settings_node_names in its entry).';
@@ -789,7 +829,10 @@ abstract final class WizardStrings {
   // Install area
   static const String doneButtonLabel = 'Done';
   static const String refreshCatalogButtonLabel = 'Check for new versions';
-  static const String catalogRefreshingText = 'Downloading the catalog …';
+  // Shown while the newest commit of every listed repository is fetched to see what it offers; nothing is installed
+  static const String catalogRefreshingAppsText = 'Looking for available apps …';
+  static const String catalogRefreshingCamerasText = 'Looking for available cameras …';
+  static const String catalogRefreshingSensorNodesText = 'Looking for available sensor nodes …';
   static const String addRepositoryButtonLabel = 'Add repository';
   static const String installedOffersTitle = 'Installed';
   static const String availableOffersTitle = 'Available';
@@ -803,7 +846,7 @@ abstract final class WizardStrings {
       'area once it is downloaded.';
   static const String repositoryUrlLabel = 'Git URL';
   static const String repositoryUrlHint = 'https://github.com/<owner>/<repository>.git';
-  static const String repositoryBranchLabel = 'Branch (optional)';
+  static const String repositoryBranchLabel = 'Branch $optionalMarkerText';
   static const String repositoryBranchHint = 'Empty: the repository\'s default branch';
   static const String chooseAppDialogTitle = 'Add app';
   static const String chooseCameraTypeDialogTitle = 'Add camera';
@@ -812,8 +855,8 @@ abstract final class WizardStrings {
   static const String sensorNodeNeedsCameraText = 'Add a camera to the profile first: sensor nodes run on a camera.';
   static const String catalogProblemsTitle = 'Not available';
   static const String catalogProblemsText =
-      'These could not be read. Their offers are missing above. Check the internet connection, then check for new '
-      'versions again.';
+      'These could not be read. Their offers are missing above. Check the internet connection, then click '
+      '"$refreshCatalogButtonLabel" again.';
   static const String installPlanTitle = 'Installing adds:';
   static const String installPlanEmptyText = 'Nothing new to download; the installation is built again.';
   static const String installButtonLabel = 'Install';
@@ -822,7 +865,7 @@ abstract final class WizardStrings {
       'Downloading and building. This can take several minutes, the first time much longer.';
   static const String installNeedsSudoText =
       'Some system packages need administrator rights to install. Run this command in a terminal and enter your '
-      'password there, then click Continue.';
+      'password there, then click "$continueInstallButtonLabel".';
   static const String copyCommandButtonLabel = 'Copy command';
   static const String commandCopiedText = 'Command copied.';
   static const String continueInstallButtonLabel = 'Continue';
@@ -839,7 +882,7 @@ abstract final class WizardStrings {
   }
 
   static String getAddRepositoryErrorText({required String backendErrorText}) {
-    return 'The repository could not be added. $backendErrorText';
+    return _getActionFailedText(failedActionText: 'add the repository', errorText: backendErrorText);
   }
 
   /// The offer's versions: one when both are the same or only one is known, both when they differ; empty without

@@ -8041,3 +8041,107 @@ warnings themselves stay. The label `openProjectorsButtonLabel` was removed from
 The button was not needed: the Projectors area is reachable through the hub's navigation, and clicking the
 projector in the setup drawing opens it as well. `onProjectorClicked` is kept, because the setup drawing and the To
 do list's "choose the projector" step (shown while no projector is chosen) still use it.
+
+## 2026-11-24: Wizard strings merged and generalized
+
+### What changed
+
+`setup_wizard/app/lib/config/wizard_strings.dart` and its call sites:
+
+- **Duplicates merged.** "Retry" is gone; every such button says "Try again". The run menu's app list error uses
+  `getAppListErrorText` like the Apps area. The three texts saying that a camera brings its own lens calibration
+  are now one (`lensCalibrationFromCameraText`, shown in the camera section and the lens calibration's state row),
+  followed by the short `lensCalibrationProtectedText` where calibrating is not offered. Calibration results say
+  "saved" like every other text, no longer "stored" (`calibrationSavedText`, `calibrationNothingSavedText`).
+- **One error sentence.** The failed-action texts (about 20) all call the private `_getActionFailedText`, which
+  writes "Could not <action>: <error>". Before, they mixed "Could not" and "Cannot" and ended in either ". " or ": ".
+  The start and stop errors of a profile became functions, so `ProfileRunView._changeRun` takes a text function.
+- **Small helpers.** `getSizePxText` writes every "W × H px" (display resolution, projector resolution, the apps'
+  drawing size, the desktop scale warning); `optionalMarkerText` is the one "(optional)".
+- **Consistency.** Texts that name a button or menu entry quote it and take its label from the label constant
+  (Dart const strings may interpolate other const strings), so renaming a button updates every text that names it.
+  Lists of node names read "a, b and c" (`_joinNamesInSentence`), and verbs and pronouns follow the number of nodes
+  ("which start", "disable them first"), which was wrong for more than one node.
+- **Names.** `getGeometryErrorText` is now `getCalibrationReadErrorText`; parameters say what the caller passes
+  (`allowedValuesText`, `sensorNodesErrorText`, `backendErrorText` instead of a nullable `createProfileErrorText`).
+
+### Why / alternatives
+
+Strings were merged only where they mean the same thing, so that changing one should always change the other. Equal
+words with a different meaning stay separate: "Done" as a status tooltip and as a button, "Projector" as heading, tab
+and screen reader label, and a dialog title that equals the button opening it. The two "needed by" texts stay two
+functions because their verbs differ on purpose: a node needed overall must be disabled, one needed on a camera
+removed from that camera.
+
+- *A public generic error function called with the action at every call site.* Rejected: the action phrases would
+  spread over the views, and every call site would change. Named functions delegating to one private helper keep the
+  call sites readable and still guarantee one sentence form.
+- *". " instead of ": " before the error.* Rejected: errors are sometimes a full backend sentence and sometimes a bare
+  exception text; a colon reads correctly before both.
+
+## 2026-11-24: Run in the Apps area starts RViz directly
+
+### What changed
+
+In the setup wizard's Apps area, the Run button on the RViz tab now reads "Run RViz" and starts the profile right
+away, without a projector app, instead of opening the menu that asks which app to put on the projector.
+`_findAppToRunDirectly` (`setup_wizard/app/lib/ui/apps/apps_screen.dart`) no longer skips apps that do not use the
+projector, and `ProfileRunView` (`ui/core/ui/profile_run_view.dart`) runs such an app with `projectorAppNone`. RViz
+itself starts because a profile with an RViz tab has `par_launch.rviz` on. New tooltip text:
+`runAppWithoutProjectorAppTooltip`.
+
+### Why / alternatives
+
+On the RViz tab, the only sensible answer to the menu was "No app", so asking was a wasted step.
+
+- *Keep the profile's projector app and start RViz alongside it.* Rejected: "Run" on a tab means run that app.
+  Every other tab also saves its app as the profile's projector app (`_runWithApp`), so the RViz tab does the same
+  with "none".
+- *A per-run override in the backend's start request (`projector_app:=none` as a launch argument) that leaves the
+  saved choice alone.* Rejected for now: it needs a backend API change, and it would behave differently from the
+  other tabs, which save their choice.
+
+## 2026-11-24: Catalog refresh text names what the dialog looks for
+
+### What changed
+
+While the setup wizard fetches the listed repositories (the dialogs behind "Add camera", "Add sensor node" and
+"Add app", and the page shown while there is no profile), it now says "Looking for available cameras …" (or sensor
+nodes, apps) instead of "Downloading the catalog …". `catalogRefreshingText` in `wizard_strings.dart` became three
+texts, which `_getCatalogRefreshingText` in `setup_wizard/app/lib/ui/install/offer_catalog_view.dart` picks by the
+view's `offerKind`.
+
+### Why / alternatives
+
+"Downloading the catalog" suggested that something was being installed or that a single list file was loading. What
+actually happens is that the newest commit of every listed repository is fetched to see what it offers; nothing is
+installed. The new text names what the user is waiting for, in the terms of the dialog they opened.
+
+- *One general text, "Looking for available cameras, sensor nodes and apps …".* Rejected: in a dialog that adds a
+  camera it would name things the user did not ask for.
+- *A technical text, "Checking the repositories for new versions …".* Rejected: it describes the mechanism, not
+  what the user gets from it, and on the first start there are no versions to compare yet.
+
+## 2026-11-24: Profile start and stop wait for the backend's answer
+
+### What changed
+
+`startRun` and `stopRun` (`setup_wizard/app/lib/data/services/run_api.dart`) wait up to
+`profileRunStartStopTimeout` (50 s) for the backend's answer instead of the general `backendRequestTimeout` (3 s).
+`sendJson` in `setup_wizard_backend_client.dart` takes an optional `requestTimeout` for this.
+
+### Why / alternatives
+
+The backend answers `/api/run/stop` only after the launch has ended: SIGINT, then SIGTERM, then SIGKILL, with up to
+15 s each (`RUN_PROCESS_STOP_TIMEOUT_S` in `setup_wizard/backend/run/run_api.py`). `/api/run/start` first stops a
+camera preview that still runs (up to 3 × 10 s). A clean shutdown of the nodes usually takes longer than 3 s, so the
+app showed "Could not stop the profile" while the backend went on and stopped it successfully. The camera preview,
+the extrinsics calibration and the sensor nodes' debug runs already wait longer for the same reason
+(`cameraPreviewStartStopTimeout`).
+
+- *Raise `backendRequestTimeout` for every call.* Rejected: `projector_blackout_holder.dart` relies on the short
+  limit (its keep-alive pause plus the longest request must stay below the backend's blackout watchdog), and polls
+  should notice a hung backend quickly.
+- *Stop in the background in the backend and report a "stopping" phase in the run state.* Not chosen for now: it
+  changes the API and the run button's states, while a longer wait on the two calls fixes the wrong message. It
+  remains the better design if a stop that blocks the button for many seconds turns out to be a problem.

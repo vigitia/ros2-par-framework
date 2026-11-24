@@ -168,7 +168,7 @@ class _LensCalibrationSectionState extends State<_LensCalibrationSection> {
         Icon(WizardIcons.doneOutlinedStateIcon, color: WizardColors.doneColor),
         const SizedBox(width: 8),
         const Expanded(
-          child: Text(WizardStrings.lensCalibrationNotNeededText),
+          child: Text(WizardStrings.lensCalibrationFromCameraText),
         ),
       ]);
       return Column(

@@ -334,7 +334,7 @@ class _SensorNodesScreenState extends State<SensorNodesScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
             child: Text(
-              WizardStrings.getAppSensorNodesErrorText(errorText: appRequirementErrorText),
+              WizardStrings.getAppSensorNodesErrorText(sensorNodesErrorText: appRequirementErrorText),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),

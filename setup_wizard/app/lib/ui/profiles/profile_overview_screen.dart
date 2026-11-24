@@ -302,7 +302,7 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen>
                 style: TextStyle(color: colorScheme.error),
               ),
             ),
-            TextButton(onPressed: _loadSetupGeometry, child: const Text(WizardStrings.retryButtonLabel)),
+            TextButton(onPressed: _loadSetupGeometry, child: const Text(WizardStrings.tryAgainButtonLabel)),
           ],
         ),
       ];
@@ -340,7 +340,7 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen>
     for (final String geometryErrorText in setupGeometry.geometryErrorTexts) {
       setupRows.add(
         Text(
-          WizardStrings.getGeometryErrorText(geometryErrorText: geometryErrorText),
+          WizardStrings.getCalibrationReadErrorText(calibrationErrorText: geometryErrorText),
           style: TextStyle(color: colorScheme.error),
         ),
       );

@@ -629,12 +629,12 @@ class _ExtrinsicsCalibrationViewState extends State<ExtrinsicsCalibrationView> {
     final List<Widget> finishedRows = [const SizedBox(height: 16)];
     switch (finishedRunProgress.phase) {
       case ExtrinsicsRunPhase.stored:
-        finishedRows.add(Text(WizardStrings.calibrationStoredText, style: TextStyle(color: WizardColors.doneColor)));
+        finishedRows.add(Text(WizardStrings.calibrationSavedText, style: TextStyle(color: WizardColors.doneColor)));
         return finishedRows;
       case ExtrinsicsRunPhase.stopped:
         finishedRows.add(const Text(WizardStrings.calibrationStoppedText));
       case ExtrinsicsRunPhase.failed:
-        finishedRows.add(Text(WizardStrings.calibrationNothingStoredText, style: TextStyle(color: colorScheme.error)));
+        finishedRows.add(Text(WizardStrings.calibrationNothingSavedText, style: TextStyle(color: colorScheme.error)));
       case ExtrinsicsRunPhase.running:
         return [];
     }

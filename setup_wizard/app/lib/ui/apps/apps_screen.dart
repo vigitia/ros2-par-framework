@@ -6,7 +6,8 @@
 // (par_launch.app_inputs, chosen here when the profile has several cameras), and the settings of the nodes its
 // ament index entry names (settings_node_names), read once from the app and saved into the profile without running it
 // (NodeSettingsEditorView). Run (profile_run_view.dart) starts the profile with the shown tab's app on the projector;
-// on a tab whose app does not use the projector, or without tabs, it opens the menu to choose one. Disabling the
+// on a tab whose app does not use the projector it starts the profile without a projector app, and without tabs it
+// opens the menu to choose one. Disabling the
 // profile's projector app leaves the projector without one. An app that does not use the
 // projector (RViz) starts with every run of the profile while it has a tab here.
 
@@ -212,8 +213,8 @@ class _AppsScreenState extends State<AppsScreen> with ProfileSummaryLoading<Apps
     );
   }
 
-  /// The app of the tab in front when Run can start it directly: installed, on the projector and with a valid entry.
-  /// Null otherwise, so Run opens its menu.
+  /// The app of the tab in front when Run can start it directly: installed and with a valid entry. Null otherwise, so
+  /// Run opens its menu.
   InstalledApp? _findAppToRunDirectly(List<String> enabledAppNames) {
     if (enabledAppNames.isEmpty) {
       return null;
@@ -225,7 +226,7 @@ class _AppsScreenState extends State<AppsScreen> with ProfileSummaryLoading<Apps
       appNameInFront = shownTabAppName;
     }
     final InstalledApp? appInFront = _findInstalledApp(appNameInFront);
-    if (appInFront == null || !appInFront.usesProjector || appInFront.entryErrorText != null) {
+    if (appInFront == null || appInFront.entryErrorText != null) {
       return null;
     }
     return appInFront;

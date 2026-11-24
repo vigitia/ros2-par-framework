@@ -104,13 +104,19 @@ class SetupWizardBackendClient {
   }
 
   /// Sends requestJson with httpMethod ('POST', 'PUT', 'DELETE') to apiPath and returns the decoded JSON answer,
-  /// null when the answer is empty. Throws when the backend is unreachable or answers with an error.
-  Future<dynamic> sendJson(String httpMethod, String apiPath, Object? requestJson) async {
+  /// null when the answer is empty. Throws when the backend is unreachable or answers with an error. requestTimeout:
+  /// longer for calls the backend answers only after processes have ended.
+  Future<dynamic> sendJson(
+    String httpMethod,
+    String apiPath,
+    Object? requestJson, {
+    Duration requestTimeout = backendRequestTimeout,
+  }) async {
     final Uri apiUri = Uri.parse('$backendBaseUrl$apiPath');
     final http.Request request = http.Request(httpMethod, apiUri);
     request.headers['Content-Type'] = 'application/json';
     request.body = jsonEncode(requestJson);
-    final http.StreamedResponse streamedResponse = await request.send().timeout(backendRequestTimeout);
+    final http.StreamedResponse streamedResponse = await request.send().timeout(requestTimeout);
     final http.Response response = await http.Response.fromStream(streamedResponse);
     return _decodeJsonResponse(response, apiUri);
   }

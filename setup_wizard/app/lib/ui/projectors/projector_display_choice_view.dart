@@ -86,12 +86,13 @@ class _ProjectorDisplayChoiceViewState extends State<ProjectorDisplayChoiceView>
       const SizedBox(height: 12),
     ];
 
+    final String? displaysErrorText = _displaysErrorText;
     if (_isLoadingDisplays) {
       viewRows.add(const LinearProgressIndicator());
-    } else if (_displaysErrorText != null) {
+    } else if (displaysErrorText != null) {
       viewRows.add(
         Text(
-          WizardStrings.getDisplayListErrorText(displaysErrorText: _displaysErrorText),
+          WizardStrings.getDisplayListErrorText(displaysErrorText: displaysErrorText),
           style: TextStyle(color: colorScheme.error),
         ),
       );
@@ -133,7 +134,7 @@ class _ProjectorDisplayChoiceViewState extends State<ProjectorDisplayChoiceView>
       _buildDetailRow(WizardStrings.displayIdLabel, '${connectedDisplay.displayId}'),
       _buildDetailRow(
         WizardStrings.resolutionLabel,
-        WizardStrings.getDisplayResolutionText(widthPx: connectedDisplay.widthPx, heightPx: connectedDisplay.heightPx),
+        WizardStrings.getSizePxText(widthPx: connectedDisplay.widthPx, heightPx: connectedDisplay.heightPx),
       ),
       _buildDesktopScalingRow(connectedDisplay, colorScheme),
       _buildDetailRow(WizardStrings.refreshRateLabel, refreshRateText),
