@@ -1,7 +1,7 @@
 // Written by Claude Code
 //
 // Hub area "Overview" of a profile: the projector's warnings (not connected, display id or mode changed since it was
-// chosen) with the way to the Projectors area, the setup seen from the front or a side (SetupDrawingView, once a
+// chosen), the setup seen from the front or a side (SetupDrawingView, once a
 // camera pose or the projection is calibrated), and below it the "To do" list: what the profile still needs, in the
 // order it is best done (add a camera, choose the projector, per camera lens calibration and camera pose, the
 // projector calibration, the apps). Each step that can run has a button that opens its area (through the hub); a
@@ -272,7 +272,7 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen>
     );
   }
 
-  /// The projector's warnings (not connected, display id or mode changed) with the way to the Projectors area.
+  /// The projector's warnings (not connected, display id or mode changed).
   List<Widget> _buildProjectorWarningRows(ProfileSummary profileSummary) {
     final List<String> warningTexts = getProjectorWarningTexts(profileSummary);
     if (warningTexts.isEmpty) {
@@ -283,10 +283,7 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen>
       warningRows.add(ProjectorWarningBox(warningText: warningText));
       warningRows.add(const SizedBox(height: 8));
     }
-    warningRows.add(
-      OutlinedButton(onPressed: widget.onProjectorClicked, child: const Text(WizardStrings.openProjectorsButtonLabel)),
-    );
-    warningRows.add(const SizedBox(height: 24));
+    warningRows.add(const SizedBox(height: 16));
     return warningRows;
   }
 

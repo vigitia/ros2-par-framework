@@ -8027,3 +8027,17 @@ Wayland socket name), "dining table" stays a detector class name, and database t
   one commented example entry and links to the table.
 - *Copying an existing type as the recommended start*, chosen because the five types in `par_camera_adapters` cover
   the common cases (simple colour camera, depth camera, event camera) and already follow every rule.
+
+## 2026-11-23: "Open Projectors" button removed from the profile overview
+
+### What changed
+
+The profile overview (`setup_wizard/app/lib/ui/profiles/profile_overview_screen.dart`) no longer shows an
+"Open Projectors" button below the projector's warnings (projector not connected, display id or mode changed). The
+warnings themselves stay. The label `openProjectorsButtonLabel` was removed from `wizard_strings.dart`.
+
+### Why / alternatives
+
+The button was not needed: the Projectors area is reachable through the hub's navigation, and clicking the
+projector in the setup drawing opens it as well. `onProjectorClicked` is kept, because the setup drawing and the To
+do list's "choose the projector" step (shown while no projector is chosen) still use it.

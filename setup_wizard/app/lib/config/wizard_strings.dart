@@ -161,7 +161,6 @@ abstract final class WizardStrings {
     return '$titleText (optional)';
   }
 
-  static const String openProjectorsButtonLabel = 'Open Projectors';
   static String getSetupGeometryErrorText({required String setupGeometryErrorText}) {
     return 'Cannot read the setup\'s calibration: $setupGeometryErrorText';
   }
