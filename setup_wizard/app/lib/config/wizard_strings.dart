@@ -627,7 +627,7 @@ abstract final class WizardStrings {
     required String projectorNameAtSentenceStart,
     required String storedDisplayText,
   }) {
-    return 'Projector "$projectorNameAtSentenceStart" is not connected. Please reconnect it to start an app.';
+    return 'Projector "$projectorNameAtSentenceStart" is not connected.';
   }
 
   static String getProjectorAmbiguousText({required String projectorNameInSentence}) {

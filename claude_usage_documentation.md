@@ -8145,3 +8145,56 @@ the extrinsics calibration and the sensor nodes' debug runs already wait longer 
 - *Stop in the background in the backend and report a "stopping" phase in the run state.* Not chosen for now: it
   changes the API and the run button's states, while a longer wait on the two calls fixes the wrong message. It
   remains the better design if a stop that blocks the button for many seconds turns out to be a problem.
+
+## 2026-11-24: Setup drawing shows the projector's narrow side in the left and right views
+
+### What changed
+
+- `setup_wizard/app/lib/ui/profiles/projector_drawing.dart`: `paintDownwardProjector` takes `isSeenFromSide`. Seen
+  from the side, the body is drawn narrower (`projectorBodySideWidthLogicalPx`, the projector's thickness) with
+  shorter, centred air vents; the round lens keeps its width. The new `getDownwardProjectorBodyRect` returns the
+  body's rectangle for either view.
+- `setup_wizard/app/lib/ui/profiles/setup_drawing_view.dart`: the layout knows whether the view is the front or a
+  side (`isProjectorSeenFromSide`) and places, hit-tests and paints the projector accordingly. The housing rectangle
+  comes from `getDownwardProjectorBodyRect` instead of being recomputed from the drawing's constants.
+- The projector's body is taller in all views (`projectorBodyDepthLogicalPx` 64 → 92), so width, depth and thickness
+  follow a typical projector's proportions (about 30 × 23 × 10 cm). The drawing's top margin
+  (`setupDrawingLabelMarginTopLogicalPx` 72 → 84) grows with it, so the projector's two-line label above the body
+  still fits when the projector is the highest device.
+
+### Why / alternatives
+
+- Before, the Overview drawing showed the projector's wide front face in all three views, so the left and right
+  views looked as if they showed the projector from the front. A real projector is much wider than it is thick, so
+  the narrow body reads as a side view.
+- The proportions come from typical projectors rather than one model, as the drawing has no projector dimensions:
+  only the optical centre and the projected area are measured. Computing the top margin from the label's measured
+  text height was not done, because a fixed margin that fits the two-line label is simpler and only the projector's
+  label reaches this high.
+- One function with a flag was chosen over a second painting function: both views share the lens, the colours and
+  the vent lines, and only the body width and the vent placement differ.
+- Computing the body rectangle in one shared function was chosen over keeping the copy in the layout: the hit test
+  and the painted body now cannot drift apart when one view's size changes.
+
+## 2026-11-24: Setup drawing colours cameras by camera type
+
+### What changed
+
+- `setup_wizard/app/lib/config/wizard_colors.dart`: `cameraTypeColors`, a palette of six colours for the drawn
+  cameras, without yellow or green so they stay apart from the projector's light and from `doneColor`.
+- `setup_wizard/app/lib/ui/profiles/setup_drawing_view.dart`: each camera, its field of view, optical axis and label
+  are drawn in its camera type's colour instead of the theme's primary colour. `_createCameraColorByType` sorts the
+  setup's camera types by name and gives them the palette's colours in turn; each `_CameraPlacement` carries its
+  colour.
+
+### Why / alternatives
+
+- Cameras of different types are told apart at a glance; units of the same type share a colour.
+- Colours are assigned from the types present in the setup, sorted by name, so two types in one setup never share a
+  colour (up to six types) and the result does not depend on the order of the cameras in the profile. All cameras
+  count, not only those with a measured pose, so a camera keeps its colour when another camera's pose gets measured.
+- A colour derived from a hash of the type name was rejected: it would keep a type's colour the same in every
+  profile, but two types could get the same colour, which defeats the purpose.
+- A fixed colour per known type name was rejected: the wizard works with any camera type a package declares, so
+  unknown types would need a fallback anyway.
+- With more than six types the colours repeat; this is marked as a simplification in the code.

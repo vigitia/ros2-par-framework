@@ -2,14 +2,15 @@
 //
 // The profile's setup seen from the front or from a side, simplified and flat like a drawing: the table, the
 // projector with the light it throws onto the table, and each camera with its viewing direction and, where its
-// intrinsics are known, its field of view. The front is where people read the projected image (its bottom edge), so
+// intrinsics are known, its field of view, in its camera type's colour. The front is where people read the projected image (its bottom edge), so
 // left to right is the projected image's left to right (or the camera image's without a projector calibration, see
 // SetupGeometry.frontViewReferenceText); the left and right views look from the projected image's left and right
 // edges. Up is the height above the table. Metres are drawn to scale, the same in both directions, and the drawing
 // grows in height with its width, so the setup fills the width. Only measured positions are drawn: a camera without a
 // measured pose is left out (getDrawnCameras), and the caller says below the drawing what it still needs. Cameras and
 // the projector have shapes of their own (a camera body with a lens barrel along its view; paintDownwardProjector's
-// projector pointing down, its lens exit at the optical centre), a label with their name and, below it, their height
+// projector pointing down, its lens exit at the optical centre, its wide face from the front and its narrow one from
+// the left and right), a label with their name and, below it, their height
 // above the table, and can be clicked to adjust that device. The caller fetches the data from the backend
 // (SetupGeometryApi).
 
@@ -32,8 +33,9 @@ const double setupDrawingMaximumWindowHeightRatio = 0.65;
 /// Where the drawing looks from: the front (where people read the projected image) or its left or right edge.
 enum SetupDrawingViewSide { left, front, right }
 
-/// Room around the drawing for labels: above the highest device, beside the outermost ones, below for the legs.
-const double setupDrawingLabelMarginTopLogicalPx = 72;
+/// Room around the drawing for labels: above the highest device, beside the outermost ones, below for the legs. The
+/// top fits the projector's body and its two-line label above it, for when the projector is the highest device.
+const double setupDrawingLabelMarginTopLogicalPx = 84;
 const double setupDrawingSideMarginLogicalPx = 90;
 const double setupDrawingTableMarginBottomLogicalPx = 52;
 
@@ -138,7 +140,6 @@ class _SetupDrawingViewState extends State<SetupDrawingView> {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final _SetupDrawingColors setupDrawingColors = _SetupDrawingColors(
-      cameraColor: colorScheme.primary,
       // The projector's lamp light (projector_drawing.dart), so projector and light look the same everywhere
       projectorColor: WizardColors.projectorLightColor,
       tableColor: colorScheme.outline,
@@ -155,6 +156,7 @@ class _SetupDrawingViewState extends State<SetupDrawingView> {
         final _SetupDrawingLayout setupDrawingLayout = _SetupDrawingLayout.create(
           widget.setupGeometry,
           _getScreenRightDirection(),
+          _viewSide != SetupDrawingViewSide.front,
           constraints.maxWidth,
           maximumDrawingHeightPx,
           labelTextStyle,
@@ -237,14 +239,12 @@ class _SetupDrawingViewState extends State<SetupDrawingView> {
 /// The drawing's colours, from the app's theme.
 class _SetupDrawingColors {
   const _SetupDrawingColors({
-    required this.cameraColor,
     required this.projectorColor,
     required this.tableColor,
     required this.tableFillColor,
     required this.highlightColor,
   });
 
-  final Color cameraColor;
   final Color projectorColor;
   final Color tableColor;
   final Color tableFillColor;
@@ -257,6 +257,7 @@ class _SetupDrawingColors {
 class _CameraPlacement {
   const _CameraPlacement({
     required this.camera,
+    required this.cameraColor,
     required this.positionPx,
     required this.viewAngleRad,
     required this.labelPainter,
@@ -264,6 +265,9 @@ class _CameraPlacement {
   });
 
   final CameraGeometry camera;
+
+  /// Its camera type's colour (_createCameraColorByType), for the camera, its view and its label.
+  final Color cameraColor;
   final Offset positionPx;
 
   /// Direction the camera looks on the canvas (atan2 of y over x; pi / 2 is straight down).
@@ -294,6 +298,7 @@ class _SetupDrawingLayout {
   _SetupDrawingLayout._({
     required this.setupGeometry,
     required this.screenRightDirection,
+    required this.isProjectorSeenFromSide,
     required this.drawingWidthPx,
     required this.drawingHeightPx,
     required this.scalePxPerM,
@@ -309,6 +314,9 @@ class _SetupDrawingLayout {
   /// The table direction drawn left to right, a unit [x, y]: the chosen view's.
   final List<double> screenRightDirection;
 
+  /// True in the left and right views: the projector shows its narrow side (paintDownwardProjector).
+  final bool isProjectorSeenFromSide;
+
   /// The drawing's height, from its width (see create).
   final double drawingWidthPx;
   final double drawingHeightPx;
@@ -321,12 +329,14 @@ class _SetupDrawingLayout {
   final List<_CameraPlacement> cameraPlacements = [];
   _ProjectorPlacement? projectorPlacement;
 
-  /// The layout for a drawing drawingWidthPx wide, looking along screenRightDirection; with nothing measured yet, the
+  /// The layout for a drawing drawingWidthPx wide, looking along screenRightDirection (from a side with
+  /// isProjectorSeenFromSide); with nothing measured yet, the
   /// bare table. Its height is what fills the width at the same scale both ways, within
   /// setupDrawingMinimumHeightLogicalPx and maximumDrawingHeightPx (beyond that, the setup gets narrower).
   static _SetupDrawingLayout create(
     SetupGeometry setupGeometry,
     List<double> screenRightDirection,
+    bool isProjectorSeenFromSide,
     double drawingWidthPx,
     double maximumDrawingHeightPx,
     TextStyle labelTextStyle,
@@ -380,6 +390,7 @@ class _SetupDrawingLayout {
     final _SetupDrawingLayout setupDrawingLayout = _SetupDrawingLayout._(
       setupGeometry: setupGeometry,
       screenRightDirection: screenRightDirection,
+      isProjectorSeenFromSide: isProjectorSeenFromSide,
       drawingWidthPx: drawingWidthPx,
       drawingHeightPx: drawingHeightPx,
       scalePxPerM: scalePxPerM,
@@ -391,7 +402,7 @@ class _SetupDrawingLayout {
     );
     // The projector first, so camera labels make room for its label
     setupDrawingLayout._placeProjector(labelTextStyle, setupDrawingColors);
-    setupDrawingLayout._placeCameras(labelTextStyle, setupDrawingColors);
+    setupDrawingLayout._placeCameras(labelTextStyle);
     return setupDrawingLayout;
   }
 
@@ -460,7 +471,26 @@ class _SetupDrawingLayout {
     return toCanvas(getHorizontalM(pointM), pointM.zM);
   }
 
-  void _placeCameras(TextStyle labelTextStyle, _SetupDrawingColors setupDrawingColors) {
+  /// One colour per camera type in the setup, so cameras of different types tell apart and units of one type match.
+  /// The types are sorted by name before they get WizardColors.cameraTypeColors in turn, so the colours do not depend
+  /// on the order of the cameras in the profile. All cameras count, not only the drawn ones, so a camera's colour
+  /// stays the same when another one's pose gets measured.
+  /// Simplification: with more types than colours, the colours repeat. Upgrade: add colours to cameraTypeColors.
+  static Map<String, Color> _createCameraColorByType(SetupGeometry setupGeometry) {
+    final Set<String> cameraTypes = {};
+    for (final CameraGeometry camera in setupGeometry.cameras) {
+      cameraTypes.add(camera.cameraType);
+    }
+    final List<String> sortedCameraTypes = cameraTypes.toList()..sort();
+    final Map<String, Color> cameraColorByType = {};
+    for (int cameraTypeIndex = 0; cameraTypeIndex < sortedCameraTypes.length; cameraTypeIndex++) {
+      final int colorIndex = cameraTypeIndex % WizardColors.cameraTypeColors.length;
+      cameraColorByType[sortedCameraTypes[cameraTypeIndex]] = WizardColors.cameraTypeColors[colorIndex];
+    }
+    return cameraColorByType;
+  }
+
+  void _placeCameras(TextStyle labelTextStyle) {
     // What a camera label must not cover: the projector with its label and every camera icon. A label starts beside
     // its own icon, outside this square, so it never has to avoid that one
     final List<Rect> placedLabelRects = [];
@@ -469,6 +499,7 @@ class _SetupDrawingLayout {
       placedLabelRects.add(projector.labelTopLeftPx & projector.labelPainter.size);
       placedLabelRects.add(projector.housingRect);
     }
+    final Map<String, Color> cameraColorByType = _createCameraColorByType(setupGeometry);
     final List<CameraGeometry> drawnCameras = getDrawnCameras(setupGeometry);
     for (final CameraGeometry camera in drawnCameras) {
       placedLabelRects.add(
@@ -485,7 +516,8 @@ class _SetupDrawingLayout {
         viewAngleRad = math.atan2(axisDirectionPx.dy, axisDirectionPx.dx);
       }
       final String labelText = '${camera.cameraName}\n${_createHeightText(camera.positionM)}';
-      final TextPainter labelPainter = _createLabelPainter(labelText, labelTextStyle, setupDrawingColors.cameraColor);
+      final Color cameraColor = cameraColorByType[camera.cameraType]!;
+      final TextPainter labelPainter = _createLabelPainter(labelText, labelTextStyle, cameraColor);
       // Right of the icon, or left of it where the label would run off the drawing's right edge
       Offset wantedLabelTopLeftPx = positionPx + const Offset(22, -26);
       if (wantedLabelTopLeftPx.dx + labelPainter.width > drawingWidthPx) {
@@ -496,6 +528,7 @@ class _SetupDrawingLayout {
       cameraPlacements.add(
         _CameraPlacement(
           camera: camera,
+          cameraColor: cameraColor,
           positionPx: positionPx,
           viewAngleRad: viewAngleRad,
           labelPainter: labelPainter,
@@ -531,14 +564,10 @@ class _SetupDrawingLayout {
     }
     final Offset lensCenterPx = toCanvasFromWorld(projectorCenterM);
     // The body above the lens, as paintDownwardProjector draws it
-    final double bodyWidthPx = projectorBodyWidthLogicalPx * projectorDrawingScale;
-    final double bodyDepthPx = projectorBodyDepthLogicalPx * projectorDrawingScale;
-    final double lensLengthPx = projectorLensLengthLogicalPx * projectorDrawingScale;
-    final Rect housingRect = Rect.fromLTWH(
-      lensCenterPx.dx - bodyWidthPx / 2,
-      lensCenterPx.dy - lensLengthPx - bodyDepthPx,
-      bodyWidthPx,
-      bodyDepthPx,
+    final Rect housingRect = getDownwardProjectorBodyRect(
+      lensCenterPx,
+      projectorDrawingScale,
+      isSeenFromSide: isProjectorSeenFromSide,
     );
     final String labelText = WizardStrings.getProjectorDrawingLabel(heightText: _createHeightText(projectorCenterM));
     final TextPainter labelPainter = _createLabelPainter(
@@ -705,7 +734,7 @@ class _SetupDrawingPainter extends CustomPainter {
 
   void _paintCameraView(Canvas canvas, _CameraPlacement cameraPlacement) {
     final CameraGeometry camera = cameraPlacement.camera;
-    final Color cameraColor = setupDrawingColors.cameraColor;
+    final Color cameraColor = cameraPlacement.cameraColor;
     final Offset cameraPx = cameraPlacement.positionPx;
     final List<WorldPointM>? footprintM = camera.surfaceFootprintM;
     if (footprintM != null && footprintM.isNotEmpty) {
@@ -774,7 +803,7 @@ class _SetupDrawingPainter extends CustomPainter {
   /// A camera seen from the side: a body with a lens barrel pointing along its view.
   void _paintCamera(Canvas canvas, _CameraPlacement cameraPlacement) {
     final CameraGeometry camera = cameraPlacement.camera;
-    final Color cameraColor = setupDrawingColors.cameraColor;
+    final Color cameraColor = cameraPlacement.cameraColor;
     final Offset cameraPx = cameraPlacement.positionPx;
     if (hoveredDeviceKey == _createCameraDeviceKey(camera)) {
       _paintHighlightRing(canvas, cameraPx, cameraHitRadiusLogicalPx);
@@ -803,7 +832,7 @@ class _SetupDrawingPainter extends CustomPainter {
   }
 
   /// The projector as paintDownwardProjector draws it, pointing down, its lens exit at the optical centre where the
-  /// light starts.
+  /// light starts; its narrow side in the left and right views.
   void _paintProjector(Canvas canvas) {
     final _ProjectorPlacement? projectorPlacement = setupDrawingLayout.projectorPlacement;
     if (projectorPlacement == null) {
@@ -813,7 +842,12 @@ class _SetupDrawingPainter extends CustomPainter {
     if (hoveredDeviceKey == projectorDeviceKey) {
       _paintHighlightRing(canvas, housingRect.center, housingRect.width / 2 + projectorHitMarginLogicalPx);
     }
-    paintDownwardProjector(canvas, projectorPlacement.lensCenterPx, projectorDrawingScale);
+    paintDownwardProjector(
+      canvas,
+      projectorPlacement.lensCenterPx,
+      projectorDrawingScale,
+      isSeenFromSide: setupDrawingLayout.isProjectorSeenFromSide,
+    );
 
     projectorPlacement.labelPainter.paint(canvas, projectorPlacement.labelTopLeftPx);
   }
@@ -854,7 +888,6 @@ class _SetupDrawingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SetupDrawingPainter oldDelegate) {
     return oldDelegate.setupDrawingLayout != setupDrawingLayout ||
-        oldDelegate.hoveredDeviceKey != hoveredDeviceKey ||
-        oldDelegate.setupDrawingColors.cameraColor != setupDrawingColors.cameraColor;
+        oldDelegate.hoveredDeviceKey != hoveredDeviceKey;
   }
 }

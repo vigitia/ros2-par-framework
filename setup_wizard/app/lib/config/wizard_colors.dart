@@ -23,4 +23,15 @@ class WizardColors {
 
   /// The drawn projector's lens barrel and air vents, darker than its body (Material grey 800).
   static const Color projectorLensAndVentsColor = Color(0xFF424242);
+
+  /// The drawn cameras, one colour per camera type (Material 300 shades, readable on the dark theme's surfaces).
+  /// Neither yellow nor green, so they stay apart from the projector's light and from doneColor.
+  static const List<Color> cameraTypeColors = [
+    Color(0xFF4FC3F7), // light blue
+    Color(0xFFFFB74D), // orange
+    Color(0xFFF06292), // pink
+    Color(0xFFBA68C8), // purple
+    Color(0xFF4DB6AC), // teal
+    Color(0xFFE57373), // red
+  ];
 }
