@@ -319,6 +319,7 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen>
     if (hasSomethingToDraw) {
       setupRows.add(SetupDrawingView(
         setupGeometry: setupGeometry,
+        profileSummary: profileSummary,
         onCameraClicked: _openCameraInCamerasArea,
         onProjectorClicked: widget.onProjectorClicked,
       ));

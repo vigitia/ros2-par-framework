@@ -210,6 +210,54 @@ abstract final class WizardStrings {
     return 'projected area\n${widthM.toStringAsFixed(2)} × ${heightM.toStringAsFixed(2)} m';
   }
 
+  // The popup over a device in the setup drawing
+  static String getCameraPositionPopupText({required double xM, required double yM, required double zM}) {
+    return 'Position x ${xM.toStringAsFixed(2)}, y ${yM.toStringAsFixed(2)}, z ${zM.toStringAsFixed(2)} m';
+  }
+
+  static String getCameraTiltPopupText({required double tiltDeg}) {
+    return 'Tilted ${tiltDeg.toStringAsFixed(0)}° from straight down';
+  }
+
+  static String getCameraAxisDistancePopupText({required double distanceM}) {
+    return '${distanceM.toStringAsFixed(2)} m to the surface along the optical axis';
+  }
+
+  static const String cameraAxisMissesSurfacePopupText = 'Its optical axis misses the surface';
+  static String getCameraImagePopupText({
+    required int imageWidthPx,
+    required int imageHeightPx,
+    required double horizontalAngleDeg,
+    required double verticalAngleDeg,
+  }) {
+    final String angleText = '${horizontalAngleDeg.toStringAsFixed(0)}° × ${verticalAngleDeg.toStringAsFixed(0)}°';
+    return 'Image $imageWidthPx × $imageHeightPx px, angle of view $angleText';
+  }
+
+  static const String cameraNeedsLensCalibrationPopupText =
+      'Image size, angle of view and pixel size need the lens calibration';
+  static String getCameraPixelSizePopupText({required double alongRowMm, required double alongColumnMm}) {
+    return 'One pixel at the image centre covers ${alongRowMm.toStringAsFixed(2)} × '
+        '${alongColumnMm.toStringAsFixed(2)} mm of the surface';
+  }
+
+  static const String projectorPopupTitle = 'Projector';
+  static const String projectorDisplayNotChosenPopupText = 'No display chosen for it yet';
+  static String getProjectorDisplayPopupText({required int displayId, required String displayModeText}) {
+    if (displayModeText.isEmpty) {
+      return 'Display $displayId';
+    }
+    return 'Display $displayId, $displayModeText';
+  }
+
+  static String getProjectorPixelSizePopupText({required double mmPerProjectorPx}) {
+    return 'One projector pixel covers ${mmPerProjectorPx.toStringAsFixed(2)} mm of the surface on average';
+  }
+
+  static String getProjectorThrowRatioPopupText({required double throwRatio}) {
+    return 'Throw ratio ${throwRatio.toStringAsFixed(2)} (height above the surface / image width)';
+  }
+
   // Running a profile
   static String getRunStateReadErrorText({required String pollErrorText}) {
     return _getActionFailedText(failedActionText: 'read whether the profile runs', errorText: pollErrorText);

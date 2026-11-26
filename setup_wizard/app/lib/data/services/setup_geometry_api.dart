@@ -46,6 +46,17 @@ List<WorldPointM>? _readOptionalPoints(dynamic pointsJson) {
   return points;
 }
 
+List<double>? _readOptionalNumbers(dynamic numbersJson) {
+  if (numbersJson == null) {
+    return null;
+  }
+  final List<double> numbers = [];
+  for (final dynamic numberJson in numbersJson as List<dynamic>) {
+    numbers.add((numberJson as num).toDouble());
+  }
+  return numbers;
+}
+
 WorldPointM? _readOptionalPoint(dynamic pointJson) {
   if (pointJson == null) {
     return null;
@@ -63,6 +74,10 @@ class CameraGeometry {
     required this.positionM,
     required this.opticalAxisSurfaceHitM,
     required this.surfaceFootprintM,
+    required this.imageWidthPx,
+    required this.imageHeightPx,
+    required this.angleOfViewDeg,
+    required this.surfaceMmPerPx,
   });
 
   factory CameraGeometry.fromJson(Map<String, dynamic> cameraJson) {
@@ -75,6 +90,10 @@ class CameraGeometry {
       positionM: WorldPointM.fromJson(cameraJson['position_m'] as List<dynamic>),
       opticalAxisSurfaceHitM: _readOptionalPoint(cameraJson['optical_axis_surface_hit_m']),
       surfaceFootprintM: _readOptionalPoints(cameraJson['surface_footprint_m']),
+      imageWidthPx: cameraJson['image_width_px'] as int?,
+      imageHeightPx: cameraJson['image_height_px'] as int?,
+      angleOfViewDeg: _readOptionalNumbers(cameraJson['angle_of_view_deg']),
+      surfaceMmPerPx: _readOptionalNumbers(cameraJson['surface_mm_per_px']),
     );
   }
 
@@ -97,15 +116,33 @@ class CameraGeometry {
 
   /// The field of view's outline on the surface; null without intrinsics (e.g. factory intrinsics).
   final List<WorldPointM>? surfaceFootprintM;
+
+  /// The image's size from the intrinsics; null without them, like surfaceFootprintM.
+  final int? imageWidthPx;
+  final int? imageHeightPx;
+
+  /// Angle of view, [horizontal, vertical], lens distortion included; null without intrinsics.
+  final List<double>? angleOfViewDeg;
+
+  /// One image pixel's size on the surface where the optical axis meets it, [along the image rows, along the image
+  /// columns]; null without intrinsics or when the axis misses the surface.
+  final List<double>? surfaceMmPerPx;
 }
 
 class ProjectorGeometry {
-  const ProjectorGeometry({required this.projectionAreaM, required this.centerM});
+  const ProjectorGeometry({
+    required this.projectionAreaM,
+    required this.centerM,
+    required this.projectorWidthPx,
+    required this.projectorHeightPx,
+  });
 
   factory ProjectorGeometry.fromJson(Map<String, dynamic> projectorJson) {
     return ProjectorGeometry(
       projectionAreaM: _readOptionalPoints(projectorJson['projection_area_m']) ?? [],
       centerM: _readOptionalPoint(projectorJson['center_m']),
+      projectorWidthPx: projectorJson['projector_width_px'] as int,
+      projectorHeightPx: projectorJson['projector_height_px'] as int,
     );
   }
 
@@ -114,6 +151,10 @@ class ProjectorGeometry {
 
   /// The projector's optical centre; null until measured.
   final WorldPointM? centerM;
+
+  /// The projector image's size the mapping was calibrated with.
+  final int projectorWidthPx;
+  final int projectorHeightPx;
 }
 
 class SetupGeometry {

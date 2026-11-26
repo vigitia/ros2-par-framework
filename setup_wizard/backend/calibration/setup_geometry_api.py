@@ -20,6 +20,7 @@ camera's image stands in for it.
 import os
 
 from calibration.intrinsics_api import get_factory_camera_info_file_path
+import cv2
 from fastapi import APIRouter
 import numpy as np
 from par_framework_core.camera_poses import (CAMERA_POSE_KEYS, get_invalid_pose_keys,
@@ -74,6 +75,16 @@ class CameraGeometry(BaseModel):
     # The camera image's left-to-right direction on the surface, a unit [x, y]; None when the
     # camera looks along the surface, so its image has no direction on it
     image_right_direction: list[float] | None
+    # The image's size from the intrinsics; None without intrinsics, like surface_footprint_m
+    image_width_px: int | None
+    image_height_px: int | None
+    # Angle of view across the image's width and height, [horizontal, vertical], lens distortion
+    # included; None without intrinsics
+    angle_of_view_deg: list[float] | None
+    # Size of one image pixel on the surface at the principal point (where the optical axis meets
+    # it), [along the image rows, along the image columns]; None without intrinsics or when the
+    # axis misses the surface
+    surface_mm_per_px: list[float] | None
 
 
 class ProjectorGeometry(BaseModel):
@@ -81,6 +92,9 @@ class ProjectorGeometry(BaseModel):
     projection_area_m: list[list[float]]
     # The projector's optical centre, [x, y, z]; None until measured with a depth camera
     center_m: list[float] | None
+    # The projector image's size the mapping was calibrated with
+    projector_width_px: int
+    projector_height_px: int
 
 
 class SetupGeometryResponse(BaseModel):
@@ -180,9 +194,17 @@ def _read_camera_geometry(profile_name: str, profile_camera: ProfileCamera,
         optical_axis_surface_hit_m = [float(axis_hit_m[0]), float(axis_hit_m[1])]
 
     surface_footprint_m = None
+    image_width_px = None
+    image_height_px = None
+    angle_of_view_deg = None
+    surface_mm_per_px = None
     camera_info = _read_camera_info(profile_name, profile_camera)
     if camera_info is not None:
         camera_matrix, distortion_coefficients, image_width_px, image_height_px = camera_info
+        angle_of_view_deg = _compute_angle_of_view_deg(camera_matrix, distortion_coefficients,
+                                                       image_width_px, image_height_px)
+        surface_mm_per_px = _compute_surface_mm_per_px(camera_matrix, distortion_coefficients,
+                                                       optical_rotation, translation_m)
         border_pixels = _create_image_border_pixels(image_width_px, image_height_px)
         footprint_points_m = camera_pixels_to_surface(border_pixels, camera_matrix,
                                                       distortion_coefficients, optical_rotation,
@@ -198,7 +220,61 @@ def _read_camera_geometry(profile_name: str, profile_camera: ProfileCamera,
                           is_pose_measured=is_pose_measured, position_m=translation_m.tolist(),
                           optical_axis_surface_hit_m=optical_axis_surface_hit_m,
                           surface_footprint_m=surface_footprint_m,
-                          image_right_direction=image_right_direction)
+                          image_right_direction=image_right_direction,
+                          image_width_px=image_width_px, image_height_px=image_height_px,
+                          angle_of_view_deg=angle_of_view_deg,
+                          surface_mm_per_px=surface_mm_per_px)
+
+
+def _compute_angle_of_view_deg(camera_matrix: np.ndarray, distortion_coefficients: np.ndarray,
+                               image_width_px: int, image_height_px: int) -> list[float]:
+    """
+    Return the angle of view across the image's width and height, [horizontal, vertical].
+
+    Between the rays of the midpoints of opposite image edges, with lens distortion removed, so a
+    wide-angle lens gets its real angle rather than the pinhole model's.
+    """
+    principal_point_x_px = camera_matrix[0, 2]
+    principal_point_y_px = camera_matrix[1, 2]
+    right_px = image_width_px - 1
+    bottom_px = image_height_px - 1
+    edge_midpoint_pixels = np.array([[0.0, principal_point_y_px],
+                                     [right_px, principal_point_y_px],
+                                     [principal_point_x_px, 0.0],
+                                     [principal_point_x_px, bottom_px]], np.float64)
+    # Each pixel becomes the direction (x, y, 1) of its ray in the optical frame
+    normalized_points = cv2.undistortPoints(edge_midpoint_pixels.reshape(-1, 1, 2), camera_matrix,
+                                            distortion_coefficients).reshape(-1, 2)
+    left_x, right_x = normalized_points[0, 0], normalized_points[1, 0]
+    top_y, bottom_y = normalized_points[2, 1], normalized_points[3, 1]
+    horizontal_angle_rad = np.arctan(right_x) - np.arctan(left_x)
+    vertical_angle_rad = np.arctan(bottom_y) - np.arctan(top_y)
+    return [float(np.degrees(horizontal_angle_rad)), float(np.degrees(vertical_angle_rad))]
+
+
+def _compute_surface_mm_per_px(camera_matrix: np.ndarray, distortion_coefficients: np.ndarray,
+                               optical_rotation: np.ndarray,
+                               translation_m: np.ndarray) -> list[float] | None:
+    """
+    Return one pixel's size on the surface at the principal point, None when its ray misses it.
+
+    As [along the image rows, along the image columns]: the distances on the surface from the
+    principal point's ray to those of its neighbours one pixel to the right and one below. A
+    tilted camera sees the surface stretched along the tilt, so the two differ.
+    """
+    principal_point_x_px = camera_matrix[0, 2]
+    principal_point_y_px = camera_matrix[1, 2]
+    pixels = [[principal_point_x_px, principal_point_y_px],
+              [principal_point_x_px + 1.0, principal_point_y_px],
+              [principal_point_x_px, principal_point_y_px + 1.0]]
+    surface_hits_m = camera_pixels_to_surface(pixels, camera_matrix, distortion_coefficients,
+                                              optical_rotation, translation_m)
+    # A ray that misses the surface is dropped, so fewer hits means the axis points away from it
+    if len(surface_hits_m) != len(pixels):
+        return None
+    along_row_mm = np.linalg.norm(surface_hits_m[1] - surface_hits_m[0]) * 1000.0
+    along_column_mm = np.linalg.norm(surface_hits_m[2] - surface_hits_m[0]) * 1000.0
+    return [float(along_row_mm), float(along_column_mm)]
 
 
 def _read_camera_pose(profile_name: str,
@@ -303,4 +379,6 @@ def _read_projector_geometry(profile_name: str,
     stored_center_m = projection_mapping.get('projector_center')
     if stored_center_m is not None:
         center_m = [float(coordinate_m) for coordinate_m in stored_center_m]
-    return ProjectorGeometry(projection_area_m=projection_area_m.tolist(), center_m=center_m)
+    return ProjectorGeometry(projection_area_m=projection_area_m.tolist(), center_m=center_m,
+                             projector_width_px=int(projector_width_px),
+                             projector_height_px=int(projector_height_px))

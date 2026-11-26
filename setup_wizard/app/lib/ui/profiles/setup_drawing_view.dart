@@ -11,7 +11,8 @@
 // the projector have shapes of their own (a camera body with a lens barrel along its view; paintDownwardProjector's
 // projector pointing down, its lens exit at the optical centre, its wide face from the front and its narrow one from
 // the left and right), a label with their name and, below it, their height
-// above the table, and can be clicked to adjust that device. The caller fetches the data from the backend
+// above the table, and can be clicked to adjust that device. While the pointer rests on a device, a popup beside it
+// shows details the drawing has no room for (_DevicePopupLayoutDelegate). The caller fetches the data from the backend
 // (SetupGeometryApi).
 
 import 'dart:math' as math;
@@ -21,7 +22,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'projector_drawing.dart';
+import '../projectors/projector_display_status_view.dart';
 import '../../data/services/setup_geometry_api.dart';
+import '../../data/services/setup_wizard_backend_client.dart';
 import '../../config/wizard_strings.dart';
 import '../../config/wizard_colors.dart';
 
@@ -65,6 +68,10 @@ const double dashGapLogicalPx = 4;
 /// The projector is paintDownwardProjector's (projector_drawing.dart), drawn at this fraction of its size.
 const double projectorDrawingScale = 0.4;
 
+/// The popup over a hovered device: its gap to the device and its largest width.
+const double devicePopupGapLogicalPx = 12;
+const double devicePopupMaximumWidthLogicalPx = 360;
+
 /// Device key of the projector, for hover and click; cameras have one each (_createCameraDeviceKey).
 const String projectorDeviceKey = 'projector';
 
@@ -84,15 +91,41 @@ List<CameraGeometry> getDrawnCameras(SetupGeometry setupGeometry) {
   return drawnCameras;
 }
 
+/// The projected image's width and height on the surface, each the mean of its two opposite edges, since perspective
+/// makes them differ a little; null without the four corners (clockwise from the image's top left).
+({double widthM, double heightM})? computeProjectionAreaSizeM(List<WorldPointM> projectionAreaM) {
+  if (projectionAreaM.length != 4) {
+    return null;
+  }
+  final WorldPointM topLeftM = projectionAreaM[0];
+  final WorldPointM topRightM = projectionAreaM[1];
+  final WorldPointM bottomRightM = projectionAreaM[2];
+  final WorldPointM bottomLeftM = projectionAreaM[3];
+  final double widthM = (_getSurfaceDistanceM(topLeftM, topRightM) + _getSurfaceDistanceM(bottomLeftM, bottomRightM)) / 2;
+  final double heightM = (_getSurfaceDistanceM(topLeftM, bottomLeftM) + _getSurfaceDistanceM(topRightM, bottomRightM)) / 2;
+  return (widthM: widthM, heightM: heightM);
+}
+
+/// Distance between two points along the surface, ignoring their heights.
+double _getSurfaceDistanceM(WorldPointM firstPointM, WorldPointM secondPointM) {
+  final double deltaXM = secondPointM.xM - firstPointM.xM;
+  final double deltaYM = secondPointM.yM - firstPointM.yM;
+  return math.sqrt(deltaXM * deltaXM + deltaYM * deltaYM);
+}
+
 class SetupDrawingView extends StatefulWidget {
   const SetupDrawingView({
     super.key,
     required this.setupGeometry,
+    required this.profileSummary,
     required this.onCameraClicked,
     required this.onProjectorClicked,
   });
 
   final SetupGeometry setupGeometry;
+
+  /// The profile's state, for the projector's display in its popup.
+  final ProfileSummary profileSummary;
 
   /// Called with the camera unit the user clicked in the drawing, to adjust it.
   final ValueChanged<CameraGeometry> onCameraClicked;
@@ -167,7 +200,7 @@ class _SetupDrawingViewState extends State<SetupDrawingView> {
         if (_hoveredDeviceKey != null) {
           mouseCursor = SystemMouseCursors.click;
         }
-        return MouseRegion(
+        final Widget paintedDrawing = MouseRegion(
           cursor: mouseCursor,
           onHover: (PointerHoverEvent hoverEvent) =>
               _setHoveredDeviceKey(setupDrawingLayout.findDeviceKeyAt(hoverEvent.localPosition)),
@@ -184,12 +217,153 @@ class _SetupDrawingViewState extends State<SetupDrawingView> {
             ),
           ),
         );
+        final List<Widget> drawingLayers = [paintedDrawing];
+        final String? hoveredDeviceKey = _hoveredDeviceKey;
+        if (hoveredDeviceKey != null) {
+          final Rect? anchorRect = setupDrawingLayout.getDeviceAnchorRect(hoveredDeviceKey);
+          if (anchorRect != null) {
+            // Ignores the pointer, so moving onto the popup does not end the hover that shows it
+            drawingLayers.add(
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomSingleChildLayout(
+                    delegate: _DevicePopupLayoutDelegate(anchorRect: anchorRect),
+                    child: _buildDevicePopup(hoveredDeviceKey),
+                  ),
+                ),
+              ),
+            );
+          }
+        }
+        return Stack(children: drawingLayers);
       },
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [drawing, const SizedBox(height: 8), _buildViewSideButtons()],
     );
+  }
+
+  /// The popup's card: the device's name, then one line per detail.
+  Widget _buildDevicePopup(String deviceKey) {
+    String titleText = WizardStrings.projectorPopupTitle;
+    List<String> detailTexts = [];
+    if (deviceKey == projectorDeviceKey) {
+      if (widget.profileSummary.projectorTitleText.isNotEmpty) {
+        titleText = widget.profileSummary.projectorTitleText;
+      }
+      detailTexts = _createProjectorPopupTexts();
+    }
+    for (final CameraGeometry camera in getDrawnCameras(widget.setupGeometry)) {
+      if (_createCameraDeviceKey(camera) == deviceKey) {
+        titleText = camera.cameraName;
+        detailTexts = _createCameraPopupTexts(camera);
+      }
+    }
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final List<Widget> popupRows = [Text(titleText, style: textTheme.titleSmall), const SizedBox(height: 4)];
+    for (final String detailText in detailTexts) {
+      popupRows.add(Text(detailText, style: textTheme.bodySmall));
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: devicePopupMaximumWidthLogicalPx),
+      child: Card(
+        elevation: 4,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: popupRows,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Where the camera is and how it looks at the surface, then its image and what one pixel covers.
+  static List<String> _createCameraPopupTexts(CameraGeometry camera) {
+    final WorldPointM positionM = camera.positionM;
+    final List<String> popupTexts = [
+      WizardStrings.getCameraPositionPopupText(xM: positionM.xM, yM: positionM.yM, zM: positionM.zM),
+    ];
+    final WorldPointM? axisHitM = camera.opticalAxisSurfaceHitM;
+    if (axisHitM == null) {
+      popupTexts.add(WizardStrings.cameraAxisMissesSurfacePopupText);
+    } else {
+      final double axisHorizontalDistanceM = _getSurfaceDistanceM(positionM, axisHitM);
+      final double tiltRad = math.atan2(axisHorizontalDistanceM, positionM.zM);
+      final double tiltDeg = tiltRad * 180 / math.pi;
+      final double axisDistanceM = math.sqrt(
+        axisHorizontalDistanceM * axisHorizontalDistanceM + positionM.zM * positionM.zM,
+      );
+      popupTexts.add(WizardStrings.getCameraTiltPopupText(tiltDeg: tiltDeg));
+      popupTexts.add(WizardStrings.getCameraAxisDistancePopupText(distanceM: axisDistanceM));
+    }
+    final int? imageWidthPx = camera.imageWidthPx;
+    final int? imageHeightPx = camera.imageHeightPx;
+    final List<double>? angleOfViewDeg = camera.angleOfViewDeg;
+    if (imageWidthPx == null || imageHeightPx == null || angleOfViewDeg == null) {
+      popupTexts.add(WizardStrings.cameraNeedsLensCalibrationPopupText);
+      return popupTexts;
+    }
+    popupTexts.add(
+      WizardStrings.getCameraImagePopupText(
+        imageWidthPx: imageWidthPx,
+        imageHeightPx: imageHeightPx,
+        horizontalAngleDeg: angleOfViewDeg[0],
+        verticalAngleDeg: angleOfViewDeg[1],
+      ),
+    );
+    // Null when the optical axis misses the surface, which the lines above already say
+    final List<double>? surfaceMmPerPx = camera.surfaceMmPerPx;
+    if (surfaceMmPerPx != null) {
+      popupTexts.add(
+        WizardStrings.getCameraPixelSizePopupText(alongRowMm: surfaceMmPerPx[0], alongColumnMm: surfaceMmPerPx[1]),
+      );
+    }
+    return popupTexts;
+  }
+
+  /// The projector's display (or why it cannot be trusted, as the Overview says), what one projector pixel covers,
+  /// and its throw ratio. The projector is drawn, and so hoverable, only with a measured optical centre.
+  List<String> _createProjectorPopupTexts() {
+    final ProfileSummary profileSummary = widget.profileSummary;
+    final List<String> popupTexts = getProjectorWarningTexts(profileSummary);
+    final int? projectorDisplayId = profileSummary.projectorDisplayId;
+    if (popupTexts.isEmpty) {
+      if (profileSummary.projectorDisplayState == ProjectorDisplayState.notSet) {
+        popupTexts.add(WizardStrings.projectorDisplayNotChosenPopupText);
+      } else if (projectorDisplayId != null) {
+        popupTexts.add(
+          WizardStrings.getProjectorDisplayPopupText(
+            displayId: projectorDisplayId,
+            displayModeText: profileSummary.currentDisplayModeText,
+          ),
+        );
+      }
+    }
+    final ProjectorGeometry? projector = widget.setupGeometry.projector;
+    if (projector == null) {
+      return popupTexts;
+    }
+    final ({double widthM, double heightM})? projectionAreaSizeM = computeProjectionAreaSizeM(projector.projectionAreaM);
+    if (projectionAreaSizeM == null) {
+      return popupTexts;
+    }
+    // Perspective makes the pixels a little larger on the image's far side; the mean of both directions
+    final double mmPerPxAlongWidth = projectionAreaSizeM.widthM * 1000 / projector.projectorWidthPx;
+    final double mmPerPxAlongHeight = projectionAreaSizeM.heightM * 1000 / projector.projectorHeightPx;
+    final double mmPerProjectorPx = (mmPerPxAlongWidth + mmPerPxAlongHeight) / 2;
+    popupTexts.add(WizardStrings.getProjectorPixelSizePopupText(mmPerProjectorPx: mmPerProjectorPx));
+    final WorldPointM? projectorCenterM = projector.centerM;
+    if (projectorCenterM != null) {
+      // The distance perpendicular to the surface, as datasheets give it for a projector square to its screen
+      final double throwRatio = projectorCenterM.zM / projectionAreaSizeM.widthM;
+      popupTexts.add(WizardStrings.getProjectorThrowRatioPopupText(throwRatio: throwRatio));
+    }
+    return popupTexts;
   }
 
   Widget _buildViewSideButtons() {
@@ -588,6 +762,20 @@ class _SetupDrawingLayout {
     );
   }
 
+  /// The area a device's popup sits beside: the camera's icon or the projector's housing; null for an unknown key.
+  Rect? getDeviceAnchorRect(String deviceKey) {
+    final _ProjectorPlacement? projector = projectorPlacement;
+    if (deviceKey == projectorDeviceKey && projector != null) {
+      return projector.housingRect;
+    }
+    for (final _CameraPlacement cameraPlacement in cameraPlacements) {
+      if (_createCameraDeviceKey(cameraPlacement.camera) == deviceKey) {
+        return Rect.fromCircle(center: cameraPlacement.positionPx, radius: cameraIconRadiusLogicalPx);
+      }
+    }
+    return null;
+  }
+
   /// The device whose icon or label is at canvasPointPx, as a device key; null for none. The projector wins over a
   /// camera at the same spot, and a camera drawn later over an earlier one, as they lie on top of each other.
   String? findDeviceKeyAt(Offset canvasPointPx) {
@@ -711,25 +899,17 @@ class _SetupDrawingPainter extends CustomPainter {
     areaLabelPainter.paint(canvas, Offset(areaCenterXPx - areaLabelPainter.width / 2, labelTopYPx));
   }
 
-  /// 'projected area' and below it '1.23 × 0.69 m': the image's width and height on the table, each the mean of its two opposite
-  /// edges, since perspective makes them differ a little. Corners clockwise from the image's top left.
+  /// 'projected area' and below it '1.23 × 0.69 m': the image's width and height on the table
+  /// (computeProjectionAreaSizeM).
   static String _createProjectionAreaLabelText(List<WorldPointM> projectionAreaM) {
-    if (projectionAreaM.length != 4) {
+    final ({double widthM, double heightM})? projectionAreaSizeM = computeProjectionAreaSizeM(projectionAreaM);
+    if (projectionAreaSizeM == null) {
       return WizardStrings.projectedAreaLabel;
     }
-    final WorldPointM topLeftM = projectionAreaM[0];
-    final WorldPointM topRightM = projectionAreaM[1];
-    final WorldPointM bottomRightM = projectionAreaM[2];
-    final WorldPointM bottomLeftM = projectionAreaM[3];
-    final double widthM = (_getTableDistanceM(topLeftM, topRightM) + _getTableDistanceM(bottomLeftM, bottomRightM)) / 2;
-    final double heightM = (_getTableDistanceM(topLeftM, bottomLeftM) + _getTableDistanceM(topRightM, bottomRightM)) / 2;
-    return WizardStrings.getProjectedAreaSizeLabel(widthM: widthM, heightM: heightM);
-  }
-
-  static double _getTableDistanceM(WorldPointM firstPointM, WorldPointM secondPointM) {
-    final double deltaXM = secondPointM.xM - firstPointM.xM;
-    final double deltaYM = secondPointM.yM - firstPointM.yM;
-    return math.sqrt(deltaXM * deltaXM + deltaYM * deltaYM);
+    return WizardStrings.getProjectedAreaSizeLabel(
+      widthM: projectionAreaSizeM.widthM,
+      heightM: projectionAreaSizeM.heightM,
+    );
   }
 
   void _paintCameraView(Canvas canvas, _CameraPlacement cameraPlacement) {
@@ -889,5 +1069,36 @@ class _SetupDrawingPainter extends CustomPainter {
   bool shouldRepaint(_SetupDrawingPainter oldDelegate) {
     return oldDelegate.setupDrawingLayout != setupDrawingLayout ||
         oldDelegate.hoveredDeviceKey != hoveredDeviceKey;
+  }
+}
+
+/// Puts a device's popup beside it: right of anchorRect, or left of it where the popup would run off the drawing's
+/// right edge, its top level with the device's top; kept inside the drawing.
+class _DevicePopupLayoutDelegate extends SingleChildLayoutDelegate {
+  _DevicePopupLayoutDelegate({required this.anchorRect});
+
+  final Rect anchorRect;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    return constraints.loosen();
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    double popupLeftPx = anchorRect.right + devicePopupGapLogicalPx;
+    if (popupLeftPx + childSize.width > size.width) {
+      popupLeftPx = anchorRect.left - devicePopupGapLogicalPx - childSize.width;
+    }
+    final double maximumPopupLeftPx = math.max(0, size.width - childSize.width);
+    final double maximumPopupTopPx = math.max(0, size.height - childSize.height);
+    final double clampedPopupLeftPx = popupLeftPx.clamp(0, maximumPopupLeftPx);
+    final double clampedPopupTopPx = anchorRect.top.clamp(0, maximumPopupTopPx);
+    return Offset(clampedPopupLeftPx, clampedPopupTopPx);
+  }
+
+  @override
+  bool shouldRelayout(_DevicePopupLayoutDelegate oldDelegate) {
+    return oldDelegate.anchorRect != anchorRect;
   }
 }
