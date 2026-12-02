@@ -1,32 +1,42 @@
 # Co-authored by Claude Code.
-# The framework's own parameters, the base every launch loads: which cameras and nodes par.launch.py
-# starts (par_launch) and the cameras' placeholder pose. A profile (config/profiles/<name>.yaml, written
-# by the setup wizard) overrides what differs for one physical setup.
+# Base parameters of the PAR framework, loaded by every launch before the profile.
 #
-# Nodes are not configured here: each node declares its defaults in its own code, and a camera type
-# for a third-party driver brings its defaults as its entry's parameters_file
-# (packages/par_camera_adapters/config/). A profile overrides both under the node's full name, e.g.
-# /cameras/<camera>/page_locator_node or /cameras/*/page_locator_node for every camera.
+# Only the framework's own settings are here, read by the launch files, not by nodes:
+#   placeholder_camera_pose  where a camera is assumed to be until its pose is calibrated
+#   par_launch               which cameras, sensor nodes and apps par.launch.py starts
+# Node parameters are not here: each node declares its defaults in its own code, and a camera type
+# for a third-party driver brings its driver's defaults (packages/par_camera_adapters/config/).
+#
+# Layers, the later one wins per key:
+#   1. node defaults and the camera type's parameters_file
+#   2. this file
+#   3. the profile, config/profiles/<name>.yaml (profile:=<name>, written by the setup wizard),
+#      holding only the keys that differ for one physical setup
+#   4. launch arguments, for one run (e.g. camera:=kinect rviz:=true)
+# Change a setup in its profile, not here. A node section in a profile needs the node's full name:
+# /cameras/*/<node> for every camera, /cameras/<camera>/<node> for one; a bare name is ignored.
 
-# Placeholder pose of every camera's body frame (<camera>_<body_frame>, e.g. overhead_link, x forward, z up) in
-# world, in metres. PLACEHOLDER -- DO NOT EDIT. 1 m above world, looking straight down (pitch +90 deg); it only
-# keeps the launch files working until the real pose is set. That is
-# calibration/extrinsics/camera_pose_<camera>.yaml below this file: the launch files use it instead of this
-# entry while it exists, so edits here are silently ignored then. camera_pose_calibration_depth.launch.py (depth
-# cameras) and camera_pose_calibration_sheet.launch.py (package camera_pose_calibrator) measure it; or write it by hand with the same seven keys,
-# flat. For a camera h m above the surface, tilted t deg from straight down towards world +x (a = (90 - t) / 2):
-#   translation.x: 0.0
-#   translation.y: 0.0
-#   translation.z: h
-#   rotation.x: 0.0
-#   rotation.y: sin(a)
-#   rotation.z: 0.0
-#   rotation.w: cos(a)
-# camera_pose_calibrator takes what it does not set (the x/y position, the rotation about the vertical) from
-# here, so keep these values the same for every setup. A profile places one camera of several elsewhere with a
-# section of the same seven keys named after its mount transform publisher, /<camera>_tf_publisher.
-# The launch files (launch_helpers.create_mount_tf_publisher) pass the pose to static_transform_publisher
-# as command-line flags, because it ignores it as parameters. No node has this name, so no node reads it.
+
+# Where every camera is assumed to be until its pose is calibrated: 1 m above the surface
+# (world z = 0), looking straight down. No node has this name; the launch files read it.
+#
+# Used only while the camera has no measured pose. Once
+# calibration/extrinsics/<profile>/camera_pose_<camera>.yaml exists, the launch files use that
+# file and ignore this section. camera_pose_calibration_sheet.launch.py or
+# camera_pose_calibration_depth.launch.py (package camera_pose_calibrator) write it; written by
+# hand, it holds the same seven keys, flat (no ros__parameters).
+#
+# Keep these values. The pose calibrators measure height and tilt but take the position along the
+# surface and the rotation about the vertical from here, so a change here shifts every pose
+# calibrated afterwards. To place one camera of several elsewhere, give it its own section in the
+# profile, named after its mount transform publisher, with the same seven keys:
+#   /<camera>_tf_publisher:
+#     ros__parameters: {translation.x: ..., ..., rotation.w: ...}
+#
+# The pose is that of the camera's body frame (e.g. overhead_link, x forward, z up) in world, in
+# metres and as a quaternion. For a camera h m above the surface, tilted t deg from straight down
+# towards world +x, with a = (90 - t) / 2:
+#   translation.z: h, rotation.y: sin(a), rotation.w: cos(a), all other keys 0.0
 placeholder_camera_pose:
   ros__parameters:
     translation.x: 0.0
@@ -38,39 +48,54 @@ placeholder_camera_pose:
     rotation.w: 0.7071068
 
 
-# Which cameras and nodes par.launch.py starts; launch arguments override it for one run. No node has
-# this name, so the nodes ignore it (an empty list in it does not disturb them).
-# Sensor nodes: in a profile, one key per installed sensor node (ament index par_framework_sensor_nodes),
-# listing the cameras (names from cameras) it runs on, e.g. fiducials_detector: [overhead]. A node without
-# a key runs on no camera. It runs once per listed camera, in /cameras/<camera>, with its own defaults and
-# a profile's sections /cameras/*/<node> (every camera) and /cameras/<camera>/<node> (that camera only).
+# Which cameras, sensor nodes and apps par.launch.py starts. Launch arguments override keys for one
+# run (camera:=, rviz:=, <sensor node>:=, projector_display_id:=). No node has this name.
 par_launch:
   ros__parameters:
-    # Every camera of the setup: its name (lower case, digits and _) and its unit, '<type>' or '<type>:<serial>',
-    # with a camera type installed in the ament index (ament_index par_framework_cameras), e.g.
+    # cameras: not set here, the profile sets it. Not even as an empty map {}: every node reads
+    # this file, and ROS's parameter parser rejects an empty map, so no node would start.
+    # Every camera of the setup, name: unit, e.g.
     #   cameras: {overhead: 'blackfly:22260470', capture: 'blackfly:25290614'}
-    # The name makes its namespace (/cameras/<name>), frames (<name>_link, ...), placeholder pose
-    # (/<name>_tf_publisher) and extrinsics files; the unit makes its intrinsics file. The first camera is the main
-    # camera RViz uses. A profile's cameras replace these instead of being merged with them.
-    # No default: which camera a setup has is the profile's choice (the setup wizard writes it). Without a
-    # profile, camera:=<type> starts one camera, e.g. camera:=webcam.
-    # RViz with rviz_bridge
+    # Name (lower case, digits, _): the camera's namespace /cameras/<name>, its frames
+    # (<name>_link, ...) and extrinsics files. Unit ('<type>' or '<type>:<serial>', a camera type
+    # from the ament index par_framework_cameras): its intrinsics file. The first camera is the
+    # main camera (RViz's image). When several parameter files set cameras, the last one replaces
+    # the others as a whole instead of being merged with them.
+    # Without a profile, camera:=<type> starts one camera, e.g. camera:=webcam.
+    #
+    # Sensor nodes: not set here, the profile sets them. Not even as empty lists: the sensor nodes
+    # come from optional repositories, found through the ament index, and this file names none of
+    # them. One key per installed sensor node (ament index par_framework_sensor_nodes), listing
+    # the cameras it runs on, e.g.
+    #   fiducials_detector: [overhead]
+    # The node runs once per listed camera, as /cameras/<camera>/<package>_node. A sensor node
+    # without a key does not run.
+
+    # Start RViz with one rviz_bridge per camera.
     rviz: false
-    # The one app that owns the projector: none or the package of an installed PAR app, e.g. demo_app
-    # (ros2-par-framework-demo-application) or rendering_manager (one app per detected page). A PAR app registers in
-    # the ament index (README.md of par_framework_core), and the framework nodes it requires are switched on for it.
+
+    # The one app that draws on the projector: none, or the package of an installed PAR app
+    # (ament index par_framework_apps), e.g. demo_app or rendering_manager. par.launch.py also
+    # starts the sensor nodes the app requires.
     projector_app: none
-    # The apps this setup offers (package names as for projector_app), set in the setup wizard's Apps area; its Run
-    # menu chooses projector_app among them. par.launch.py starts only projector_app
+
+    # The apps this setup offers (package names as for projector_app), set in the setup wizard's
+    # Apps area; the wizard's Run menu picks projector_app from them. par.launch.py starts only
+    # projector_app, not this list.
     apps: []
-    # The camera each input of an app reads (the inputs its ament index entry names), e.g.
+
+    # app_inputs: not set here, optional in the profile. The camera each input of an app reads
+    # (the inputs its ament index entry names), e.g.
     #   app_inputs: {demo_app: {camera: overhead}}
-    # set in the setup wizard's Apps area. An input left out reads the only camera of a run.
-    # Display the projector is connected to, counted like SDL/pygame (0 = primary); the projector app gets it as
-    # its display_id. The number changes when displays are plugged in or out, so a profile made by the setup wizard
-    # also stores the projector's identity (projector_manufacturer_id, projector_model_name, projector_serial_text,
-    # projector_connector_name, from its EDID), and launches find the projector by it instead. It also stores the
-    # display mode the projector was chosen with (projector_width_px, projector_height_px, projector_refresh_rate_hz),
-    # so the wizard warns when it changed and the projector calibration may no longer fit
-    # 0 by default, so a computer without a projector can still start the launches that draw on it.
+    # An input left out reads the run's only camera; with several cameras started, that is an error.
+
+    # Display number of the projector, counted like SDL/pygame (0 = primary); the projector app
+    # gets it as its display_id. 0, so a computer without a projector can still start the launches
+    # that draw on it.
+    # Display numbers change when displays are plugged in or out, so the setup wizard also stores
+    # the projector's EDID identity in the profile (projector_manufacturer_id, projector_model_name,
+    # projector_serial_text, projector_connector_name), and launches find the projector by it. It
+    # also stores the display mode (projector_width_px, projector_height_px,
+    # projector_refresh_rate_hz), so it can warn when the mode changed and the projection
+    # calibration may no longer fit.
     projector_display_id: 0

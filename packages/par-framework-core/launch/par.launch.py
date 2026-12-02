@@ -1,50 +1,66 @@
 # Written by Claude Code
 """
-Bring up the PAR framework as the parameter file's par_launch section describes it.
+Start the PAR framework: cameras, sensor nodes, the projector app and RViz.
 
-The framework's one entry point for every camera. par_launch.cameras names the setup's cameras,
-each with its unit, e.g. {overhead: 'blackfly:22260470'} (camera types are installed in the ament
-index, par_framework_cameras), and par_launch switches each node on or off. Every camera runs in
-/cameras/<name>, e.g. /cameras/overhead/image_raw. A sensor node runs once on each camera its
-par_launch key lists, e.g. fiducials_detector: [overhead], in that camera's namespace, so its
-outputs are the camera's too (/cameras/overhead/fiducials). With another parameter file:
+The framework's one entry point. What it starts comes from the par_launch section of the
+parameter files; launch arguments override it for one run, an argument left empty keeps the
+file's value. Usage:
 
-    ros2 launch par_framework_core par.launch.py params_file:=/path/to/<file>.yaml
+    ros2 launch par_framework_core par.launch.py profile:=<name>
+    ros2 launch par_framework_core par.launch.py camera:=kinect rviz:=true
+    ros2 launch par_framework_core par.launch.py profile:=<name> camera:=overhead camera_only:=true
 
-profile:=<name> adds config/profiles/<name>.yaml on top of it: only what differs for another
-physical setup, which also gets its own camera pose and projection calibration in
-config/calibration/extrinsics/<name>/.
+Parameter files. params_file (default: par_setup.yaml) is the base; profile:=<name> adds
+config/profiles/<name>.yaml on top of it, holding only what differs for one physical setup. A
+profile also has its own calibrations: extrinsics in config/calibration/extrinsics/<name>/,
+intrinsics in config/calibration/intrinsics/<name>/; without profile:= the shared folders.
 
-Each of them can be overridden for one run, e.g. camera:=kinect rviz:=true hand_landmarks:=false;
-an argument left empty keeps the parameter file's value. camera:= starts one camera instead of all:
-a name of par_launch.cameras, or <type>[:<serial>] for a unit the profile does not name. Every
-camera gets its own projection calibration (/cameras/<name>/projection_mapping and
-projection_corners). RViz shows the image of the first camera (the main camera) and, through
-one rviz_bridge per camera, every started camera's frustum, detections and projection
-calibration, all cameras in the same displays. With a camera
-that offers depth on its colour image's grid (depth_registered in its entry's streams) the
-detectors also use its depth. camera_only:=true starts just the cameras and their mount
-transforms, e.g. for a preview or a calibration. An event camera (event) delivers its events collected into images, and the raw events on
-/cameras/<name>/events; it has no calibration. Camera intrinsics are
-config/calibration/intrinsics/<profile>/camera_info_<type>[_<serial>].yaml, per unit; without
-profile:= the shared config/calibration/intrinsics/ folder.
+Cameras. par_launch.cameras maps each camera's name to its unit, e.g.
+{overhead: 'blackfly:22260470'}, with camera types from the ament index (par_framework_cameras).
+Each camera runs in /cameras/<name> (e.g. /cameras/overhead/image_raw) with its mount transform;
+the first one is the main camera, whose image RViz shows. camera:= starts one camera instead of
+all: a name from par_launch.cameras, or <type>[:<serial>] for a unit the profile does not name.
+camera_only:=true starts only the cameras and their mount transforms, e.g. for a preview or a
+calibration. An event camera (camera type event) has no camera_info: its events are collected
+into image_raw, and the raw events are on /cameras/<name>/events.
 
-debug:=true turns on the debug windows of every started node that has one, e.g. for testing
-gestures: camera:=kinect hand_landmarks:=true gesture_detector:=true debug:=true.
+Sensor nodes. par_launch.<sensor node> lists the cameras a sensor node runs on, e.g.
+fiducials_detector: [overhead]. It runs once per listed camera, in that camera's namespace, so
+its outputs belong to the camera (/cameras/overhead/fiducials); the sensor nodes it requires
+(required_sensor_nodes) start with it on the same camera. <sensor node>:=false switches it off for
+one run, <sensor node>:=true runs it on the only started camera. A detector gets use_compressed
+or use_depth when its camera offers image_raw/compressed or depth_registered/image_raw
+(DETECTOR_PARAMETER_BY_CAMERA_STREAM). A par_launch key that lists cameras but belongs to no
+installed sensor node is logged with the repo to install.
 
-par_launch.projector_app (or projector_app:=<name>) chooses the one app that owns the projector,
-on par_launch.projector_display_id: none, an installed PAR app (a package registered in the ament
-index under par_framework_apps, see README.md of par_framework_core; the framework nodes it
-requires are started too; the rendering manager is one). A PAR app reads the cameras its entry's
-inputs name: par_launch.app_inputs binds each input to a camera, e.g.
-app_inputs: {demo_app: {camera: overhead}}; an input left unbound reads the only camera of the run.
-The app's required sensor nodes run on its bound cameras.
-A run with a PAR app starts only what the app depends on: the cameras its inputs read (for an
-app without inputs, the main camera if it requires sensor nodes) and its required sensor nodes;
-the par_launch.<sensor node> lists are not used, a <sensor node>:=true still adds one, and
-camera:=<name> still starts that camera. start_projector_app:=false starts no app, but every
-camera and what the projector app and every app of par_launch.apps need (the setup wizard's
-sensor node run).
+Projection calibration. With ros2-par-framework-calibration installed, one
+projection_calibration_server per started camera publishes the camera's stored
+projection_corners and projection_mapping (latched, /cameras/<name>/...). Without it the
+framework runs in camera pixels.
+
+Projector app. par_launch.projector_app (or projector_app:=) chooses the one app that draws on
+the projector: none, or an installed PAR app (ament index par_framework_apps, format in README.md
+of par_framework_core). The app gets the projector's display number: projector_display_id:= for
+one run; else the display with the projector identity the profile stores (an error when it is not
+connected); else par_launch.projector_display_id. It reads the cameras its entry's inputs name,
+bound by par_launch.app_inputs, e.g. {demo_app: {camera: overhead}}; an input left unbound reads
+the run's only camera.
+A run with an app starts only what the app depends on: the cameras its inputs read (for an app
+without inputs, the main camera if it requires sensor nodes) and its required sensor nodes on
+them. The par_launch.<sensor node> lists are not used then; <sensor node>:=true still adds a node.
+camera:=<name> turns this off: that camera starts with its par_launch.<sensor node> lists, plus
+what the app requires. start_projector_app:=false starts no app, but every camera, the
+par_launch.<sensor node> lists and the sensor nodes the projector app and every app of
+par_launch.apps require (the setup wizard's run for tuning sensor nodes).
+
+RViz. rviz:=true (or par_launch.rviz) starts RViz with the main camera's image and one
+rviz_bridge per started camera; every camera's frustum, detections and projection calibration
+appear in the same displays.
+
+Debugging. debug:=true or false sets the debug parameter (debug windows, previews) of every
+sensor node and rviz_bridge started here and of an app started as a node, e.g.
+camera:=kinect hand_landmarks:=true gesture_detector:=true debug:=true. An app started through
+its own launch file does not get it.
 """
 
 import os
@@ -282,17 +298,17 @@ def get_camera_names_by_sensor_node(context, launch_section, sensor_node_names,
     return camera_names_by_sensor_node
 
 
-# Starts the profile's cameras, the projector app and the sensor processing nodes registered in
-# the ament index; with a PAR app only what the app depends on
 def launch_setup(context):
+    """Return the actions the module docstring describes, from par_launch and the arguments."""
     params_file_paths = get_params_file_paths(context)
     launch_section = read_launch_section(params_file_paths)
     cameras_to_start = get_cameras_to_start(context)
     # Simplification: RViz uses the first camera. Upgrade: bind its inputs to cameras as for a
     # PAR app
     main_camera_name = cameras_to_start[0].camera_name
-    # read_profile_cameras, not launch_section: the merged section would mix par_setup.yaml's
-    # default cameras into the profile's. Empty when camera:=<type> runs without a camera list
+    # read_profile_cameras, not launch_section: the merged section would mix the cameras of
+    # several parameter files, while the last file that sets cameras replaces the others. Empty
+    # when camera:=<type> runs without a camera list
     profile_camera_names = []
     if PAR_LAUNCH_CAMERAS_KEY in launch_section:
         for profile_camera in read_profile_cameras(params_file_paths):
@@ -544,8 +560,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'params_file',
             default_value=default_params_file_path,
-            description='Parameter file describing this physical PAR setup, with a par_launch '
-                        'section.'),
+            description='Base parameter file with a par_launch section; profile:= adds the '
+                        'profile on top of it.'),
         create_profile_launch_argument(),
         create_camera_choice_launch_argument(),
         DeclareLaunchArgument(
@@ -563,14 +579,15 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'start_projector_app',
             default_value='true',
-            description='false: start the sensor nodes the projector app and every app of '
-                        'par_launch.apps require, on the cameras each reads, but no app.'),
+            description='false: start no app, but every camera, the par_launch.<sensor node> '
+                        'lists and the sensor nodes the projector app and every app of '
+                        'par_launch.apps require.'),
         create_projector_display_id_launch_argument(),
         DeclareLaunchArgument(
             'debug',
             default_value='',
-            description='true or false: the debug parameter of every framework node started here '
-                        '(debug windows and previews, needs a display). Empty keeps the values '
-                        'from params_file.'),
+            description='true or false: the debug parameter (debug windows and previews, needs '
+                        'a display) of every sensor node and rviz_bridge started here and of an '
+                        'app started as a node. Empty keeps the values from params_file.'),
         OpaqueFunction(function=launch_setup),
     ])
