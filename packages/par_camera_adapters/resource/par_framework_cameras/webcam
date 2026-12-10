@@ -1,13 +1,12 @@
-# Written by Claude Code
-# Camera type entry in the ament index (resource type par_framework_cameras); format:
-# README.md of par_framework_core. The file name is the camera type.
+# Written with the help of Claude Code
+# An entry in the ament index to indicate that this is a camera type of the PAR framework.
+# See packages/par-framework-core/README.md of ros2-par-framework, section "Camera types", for the full documentation of this entry type in the PAR framework.
+
 display_name: Webcam
 description: Any UVC camera through v4l2_camera.
 package: par_camera_adapters
 launch_file: camera_webcam.launch.py
-# Driver defaults the framework needs, loaded before par_setup.yaml and the profile
 parameters_file: config/webcam.yaml
-# The released driver this launch file starts, installed separately (config/installed_ros_packages.list)
 required_packages: [v4l2_camera]
 body_frame: link
 streams: [image_raw, camera_info, set_camera_info]

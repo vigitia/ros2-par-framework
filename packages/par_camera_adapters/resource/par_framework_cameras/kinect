@@ -1,15 +1,14 @@
-# Written by Claude Code
-# Camera type entry in the ament index (resource type par_framework_cameras); format:
-# README.md of par_framework_core. The file name is the camera type.
+# Written with the help of Claude Code
+# An entry in the ament index to indicate that this is a camera type of the PAR framework.
+# See packages/par-framework-core/README.md of ros2-par-framework, section "Camera types", for the full documentation of this entry type in the PAR framework.
+
 display_name: Azure Kinect
-description: Depth camera through azure_kinect_ros_driver, with its factory calibration.
+description: Depth camera through azure_kinect_ros_driver
 package: par_camera_adapters
 launch_file: camera_kinect.launch.py
-# Driver defaults the framework needs, loaded before par_setup.yaml and the profile
 parameters_file: config/kinect.yaml
-# The driver's own body frame, x forward and z up
-# The driver this launch file starts, a fork cloned from config/catalog_repos.list
 required_packages: [azure_kinect_ros_driver]
+# The driver's own body frame, x forward and z up
 body_frame: camera_base
 streams: [image_raw, camera_info, depth_registered/image_raw, ir/image_raw,
           depth_sensor/ir/image_raw, depth_sensor/depth/image_raw, depth_sensor/camera_info]

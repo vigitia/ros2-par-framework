@@ -1,16 +1,14 @@
-# Written by Claude Code
-# Camera type entry in the ament index (resource type par_framework_cameras); format:
-# README.md of par_framework_core. The file name is the camera type.
+# Written with the help of Claude Code
+# An entry in the ament index to indicate that this is a camera type of the PAR framework.
+# See packages/par-framework-core/README.md of ros2-par-framework, section "Camera types", for the full documentation of this entry type in the PAR framework.
+
 display_name: Intel RealSense
 description: Depth camera such as the D435 through realsense2_camera, with its factory calibration.
 package: par_camera_adapters
 launch_file: camera_realsense.launch.py
-# Driver defaults the framework needs, loaded before par_setup.yaml and the profile
 parameters_file: config/realsense.yaml
-# The released driver this launch file starts, installed separately (config/installed_ros_packages.list)
 required_packages: [realsense2_camera]
 body_frame: link
 streams: [image_raw, camera_info, depth_registered/image_raw]
 intrinsics: factory
-# The launch file passes it as serial_no; the setup wizard does not list connected units yet
 serial: typed
